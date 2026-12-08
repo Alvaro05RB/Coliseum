@@ -10,7 +10,7 @@ func _ready() -> void:
 			if sprite_frames.has_animation(anim):
 				play(anim)
 				print("Reproduciendo: ", anim)
-				await get_tree().create_timer(2).timeout
+				await get_tree().create_timer(1).timeout
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
