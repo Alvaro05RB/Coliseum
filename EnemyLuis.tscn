@@ -1,0 +1,155 @@
+[gd_scene format=3 uid="uid://cv4hgetfhxqbn"]
+
+[ext_resource type="Texture2D" uid="uid://31730le4q53b" path="res://Sprites/jack64.png" id="1_xjg32"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i15gw"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_n2xss"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gnmgp"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s8jns"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_geeow"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ymelw"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b0kft"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(0, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qs6aw"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(64, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4v7q2"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(128, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0drvf"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(192, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_68sxk"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(256, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_52mx4"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(320, 128, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ynbv4"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(0, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wie2o"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(64, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_korud"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(128, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lswks"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(192, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wa3a7"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(256, 64, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mmf5x"]
+atlas = ExtResource("1_xjg32")
+region = Rect2(320, 64, 64, 64)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_8w0r3"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i15gw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_n2xss")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gnmgp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s8jns")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_geeow")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ymelw")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b0kft")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qs6aw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4v7q2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0drvf")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_68sxk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_52mx4")
+}],
+"loop": 1,
+"name": &"jump",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ynbv4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wie2o")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_korud")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lswks")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wa3a7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mmf5x")
+}],
+"loop": 1,
+"name": &"run",
+"speed": 5.0
+}]
+
+[node name="Node2D" type="Node2D" unique_id=479588806]
+
+[node name="EnemyLuis" type="AnimatedSprite2D" parent="." unique_id=1492248985]
+position = Vector2(470, 175)
+sprite_frames = SubResource("SpriteFrames_8w0r3")
+animation = &"run"
+frame_progress = 0.65663195
