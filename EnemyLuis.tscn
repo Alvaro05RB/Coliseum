@@ -152,4 +152,4 @@ animations = [{
 position = Vector2(470, 175)
 sprite_frames = SubResource("SpriteFrames_8w0r3")
 animation = &"run"
-frame_progress = 0.65663195
+frame_progress = 0.15519306
