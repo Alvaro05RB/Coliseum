@@ -209,7 +209,7 @@ zoom = Vector2(4, 4)
 position = Vector2(544, 313)
 shape = SubResource("RectangleShape2D_0proe")
 
-[node name="EnemyAdrian" type="AnimatedSprite2D" parent="." unique_id=1774285133]
+[node name="EnemyAdrian" type="AnimatedSprite2D" parent="CharacterBody2D" unique_id=1774285133]
 position = Vector2(544, 311)
 sprite_frames = SubResource("SpriteFrames_0proe")
 animation = &"attack"
