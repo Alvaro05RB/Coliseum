@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu03bve1q0j8r"
-path="res://.godot/imported/Gemini_Generated_Image_mcxy6kmcx.png-8d41539493489d72ba0795019c883800.ctex"
+uid="uid://cnka7o5e6g53r"
+path="res://.godot/imported/orbital_sentinel_sheet.png-055fb6e27a1a3ca8aee9b2fad9f27241.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://AnimacionesEnemyAdrián/Gemini_Generated_Image_mcxy6kmcx.png"
-dest_files=["res://.godot/imported/Gemini_Generated_Image_mcxy6kmcx.png-8d41539493489d72ba0795019c883800.ctex"]
+source_file="res://Scenes/orbital_sentinel_sheet.png"
+dest_files=["res://.godot/imported/orbital_sentinel_sheet.png-055fb6e27a1a3ca8aee9b2fad9f27241.ctex"]
 
 [params]
 

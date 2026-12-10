@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bje7njwu7fb5p"]
 
-[ext_resource type="Script" uid="uid://cmajle728aeeg" path="res://EnemyJuanKa/enemy_orbital_sentinel.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://cnka7o5e6g53r" path="res://EnemyJuanKa/sprites/orbital_sentinel_sheet.png" id="2_sheet"]
+[ext_resource type="Script" uid="uid://cmajle728aeeg" path="res://Scripts/enemy_orbital_sentinel.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://cnka7o5e6g53r" path="res://Scenes/orbital_sentinel_sheet.png" id="2_sheet"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_attack_0"]
 atlas = ExtResource("2_sheet")

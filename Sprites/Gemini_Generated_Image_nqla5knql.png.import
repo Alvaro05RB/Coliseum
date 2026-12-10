@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cglyc23yan327"
-path="res://.godot/imported/Gemini_Generated_Image_nqla5knql.png-761d66eb79fee0ce251c19a0e4d7ad12.ctex"
+path="res://.godot/imported/Gemini_Generated_Image_nqla5knql.png-e106a6f8019dc9f4b9ef8c82c5513754.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://AnimacionesEnemyAdrián/Gemini_Generated_Image_nqla5knql.png"
-dest_files=["res://.godot/imported/Gemini_Generated_Image_nqla5knql.png-761d66eb79fee0ce251c19a0e4d7ad12.ctex"]
+source_file="res://Sprites/Gemini_Generated_Image_nqla5knql.png"
+dest_files=["res://.godot/imported/Gemini_Generated_Image_nqla5knql.png-e106a6f8019dc9f4b9ef8c82c5513754.ctex"]
 
 [params]
 
