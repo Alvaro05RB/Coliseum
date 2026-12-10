@@ -3,6 +3,9 @@
 [ext_resource type="Texture2D" uid="uid://cglyc23yan327" path="res://Sprites/Gemini_Generated_Image_nqla5knql.png" id="1_x1075"]
 [ext_resource type="Script" uid="uid://d3ohij7uj8dc6" path="res://Scripts/enemy_adrian.gd" id="2_x1075"]
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0proe"]
+size = Vector2(56, 56)
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_docab"]
 atlas = ExtResource("1_x1075")
 region = Rect2(0, 128, 64, 64)
@@ -196,11 +199,20 @@ animations = [{
 
 [node name="Node2D" type="Node2D" unique_id=2072605768]
 
-[node name="EnemyAdrian" type="AnimatedSprite2D" parent="." unique_id=1774285133]
-position = Vector2(541, 309)
-sprite_frames = SubResource("SpriteFrames_0proe")
-animation = &"run"
-script = ExtResource("2_x1075")
-
-[node name="Camera2D" type="Camera2D" parent="EnemyAdrian" unique_id=1655446245]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1655446245]
+position = Vector2(544, 311)
 zoom = Vector2(4, 4)
+
+[node name="CharacterBody2D" type="CharacterBody2D" parent="." unique_id=1974510042]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="CharacterBody2D" unique_id=1069133082]
+position = Vector2(544, 313)
+shape = SubResource("RectangleShape2D_0proe")
+
+[node name="EnemyAdrian" type="AnimatedSprite2D" parent="." unique_id=1774285133]
+position = Vector2(544, 311)
+sprite_frames = SubResource("SpriteFrames_0proe")
+animation = &"attack"
+frame = 2
+frame_progress = 0.42703682
+script = ExtResource("2_x1075")
