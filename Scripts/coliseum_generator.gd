@@ -9,7 +9,7 @@ extends Node2D
 ##   3. The grid is painted on the TileMapLayers.
 ## The same seed always gives the same coliseum.
 ##
-## Keys while running:  R = random seed,  N = next seed,  F3 = toggle debug view.
+## Keys while running:  N = next seed,  F3 = toggle debug view.
 
 # Values stored in the logic grid
 const EMPTY := 0
@@ -147,9 +147,7 @@ func choose_theme() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_R:
-			generate(randi_range(1, 999999))
-		elif event.keycode == KEY_N:
+		if event.keycode == KEY_N:
 			generate(current_seed + 1)
 		elif event.keycode == KEY_F3:
 			show_debug = not show_debug
