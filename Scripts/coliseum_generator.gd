@@ -9,7 +9,7 @@ extends Node2D
 ##   3. The grid is painted on the TileMapLayers.
 ## The same seed always gives the same coliseum.
 ##
-## Keys while running:  N = next seed,  F3 = toggle debug view.
+## Keys while running:  F3 = toggle debug view.
 
 # Values stored in the logic grid
 const EMPTY := 0
