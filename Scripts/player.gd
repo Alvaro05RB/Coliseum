@@ -91,7 +91,7 @@ extends CharacterBody2D
 @export var rewind_color: Color = Color(0.6, 0.35, 1.0, 0.7)
 ## Arriving at the shadow makes an explosion that hurts every enemy around.
 @export var rewind_damage: int = 100
-@export var rewind_radius: float = 150.0
+@export var rewind_radius: float = 190.0
 @export var rewind_explosion_scene: PackedScene = preload("res://Scenes/rewind_explosion.tscn")
 ## The purple shadow (an AnimatedSprite2D with the same animations).
 @export var rewind_shadow: AnimatedSprite2D

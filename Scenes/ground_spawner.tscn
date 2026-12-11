@@ -7,6 +7,7 @@
 [node name="GroundSpawner" type="Node2D"]
 script = ExtResource("1_spawner")
 enemy_scenes = Array[PackedScene]([ExtResource("2_luis"), ExtResource("3_adrian")])
+effect_offset = Vector2(0, -48)
 
 [node name="SpawnTimer" type="Timer" parent="."]
 one_shot = true

@@ -60,6 +60,10 @@ const AIR_SPAWNER_TILE := Vector2i(3, 1)
 @export var air_spawner_count: int = 2
 ## Spawners are never closer than this (in tiles) to the player spawn.
 @export var spawner_min_distance_to_player: int = 6
+## Every this many seconds, some spawners move to a new place.
+@export var relocate_interval: float = 10.0
+## How many spawners move each time.
+@export var spawners_to_move: int = 2
 
 @export_group("Testing")
 @export var max_attempts: int = 10
@@ -89,6 +93,12 @@ var last_used_fallback: bool = false
 # Cells where spawners go
 var ground_spawner_cells: Array = []
 var air_spawner_cells: Array = []
+var relocate_time_left: float = 0.0
+
+# Pathfinding for enemies (see "Pathfinding for enemies" below)
+var nav_moves: Dictionary = {}     # cell -> cells reachable with one move
+var nav_incoming: Dictionary = {}  # cell -> cells that reach it with one move
+var nav_fields: Dictionary = {}    # goal cell -> distance field
 
 
 func _ready() -> void:
@@ -136,9 +146,11 @@ func generate(new_seed: int, verbose: bool = true) -> bool:
 		repair_layout()
 		ok = validate()
 
+	clear_navigation()  # new map: the enemies need a new graph
 	choose_spawner_cells()
 	paint_tiles()
 	create_spawners()
+	relocate_time_left = relocate_interval
 	place_player()
 	queue_redraw()
 
@@ -433,14 +445,20 @@ func paint_tiles() -> void:
 				ground.set_cell(cell, SOURCE_ID, PLATFORM_TILE)
 
 			if not is_border(x, y):
-				var bg_tile := BACKGROUND_TILE
-				if (x * 3 + y * 5) % 11 == 0:
-					bg_tile = BACKGROUND_LIGHT_TILE
-				if ground_spawner_cells.has(cell):
-					bg_tile = GROUND_SPAWNER_TILE
-				elif air_spawner_cells.has(cell):
-					bg_tile = AIR_SPAWNER_TILE
-				background.set_cell(cell, SOURCE_ID, bg_tile)
+				refresh_background_cell(cell)
+
+
+## Paints the background tile of one cell: a spawner tile if a spawner is
+## there, otherwise a plain (or lit) panel. Used again when spawners move.
+func refresh_background_cell(cell: Vector2i) -> void:
+	var bg_tile := BACKGROUND_TILE
+	if (cell.x * 3 + cell.y * 5) % 11 == 0:
+		bg_tile = BACKGROUND_LIGHT_TILE
+	if ground_spawner_cells.has(cell):
+		bg_tile = GROUND_SPAWNER_TILE
+	elif air_spawner_cells.has(cell):
+		bg_tile = AIR_SPAWNER_TILE
+	background.set_cell(cell, SOURCE_ID, bg_tile)
 
 
 func get_solid_tile(x: int, y: int) -> Vector2i:
@@ -460,38 +478,61 @@ func get_solid_tile(x: int, y: int) -> Vector2i:
 func choose_spawner_cells() -> void:
 	ground_spawner_cells = []
 	air_spawner_cells = []
-	var center := get_spawn_cell().x
+	var player_x := get_spawn_cell().x  # the player starts here
 
-	# Ground spawners: on reachable floor/platform spots, away from the player
+	for i in ground_spawner_count:
+		var cell := pick_ground_spawner_cell(player_x, Vector2i(-100, -100))
+		if cell.x != -1:
+			ground_spawner_cells.append(cell)
+	for i in air_spawner_count:
+		var cell := pick_air_spawner_cell(player_x, Vector2i(-100, -100))
+		if cell.x != -1:
+			air_spawner_cells.append(cell)
+
+
+## A random reachable floor/platform spot for a ground spawner, far from the
+## player's column, from other spawners and from "avoid_cell".
+## Returns (-1, -1) if none was found.
+func pick_ground_spawner_cell(player_x: int, avoid_cell: Vector2i) -> Vector2i:
 	var candidates: Array = []
 	for cell in reachable:
-		if absi(cell.x - center) >= spawner_min_distance_to_player:
+		if absi(cell.x - player_x) >= spawner_min_distance_to_player:
 			candidates.append(cell)
+	if candidates.is_empty():
+		return Vector2i(-1, -1)
 
-	var tries := 0
-	while ground_spawner_cells.size() < ground_spawner_count and tries < 100 and not candidates.is_empty():
-		tries += 1
+	for tries in 100:
 		var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
-		if is_far_from_spawners(cell):
-			ground_spawner_cells.append(cell)
+		if is_far_from_spawners(cell) and not is_near(cell, avoid_cell):
+			return cell
+	return Vector2i(-1, -1)
 
-	# Air spawners: in open air (3x3 empty area) in the upper part of the arena
-	tries = 0
-	while air_spawner_cells.size() < air_spawner_count and tries < 100:
-		tries += 1
+
+## A random spot in open air (3x3 empty area) in the upper part of the
+## arena for an air spawner. Same rules as pick_ground_spawner_cell().
+func pick_air_spawner_cell(player_x: int, avoid_cell: Vector2i) -> Vector2i:
+	for tries in 100:
 		var cell := Vector2i(rng.randi_range(2, width - 3), rng.randi_range(2, int(height / 2.0)))
-		if absi(cell.x - center) < spawner_min_distance_to_player:
+		if absi(cell.x - player_x) < spawner_min_distance_to_player:
 			continue
-		if is_area_empty(cell.x - 1, cell.y - 1, cell.x + 1, cell.y + 1) and is_far_from_spawners(cell):
-			air_spawner_cells.append(cell)
+		if not is_area_empty(cell.x - 1, cell.y - 1, cell.x + 1, cell.y + 1):
+			continue
+		if is_far_from_spawners(cell) and not is_near(cell, avoid_cell):
+			return cell
+	return Vector2i(-1, -1)
 
 
 ## True if no other spawner is within 4 tiles of this cell.
 func is_far_from_spawners(cell: Vector2i) -> bool:
 	for other in ground_spawner_cells + air_spawner_cells:
-		if absi(cell.x - other.x) < 4 and absi(cell.y - other.y) < 4:
+		if is_near(cell, other):
 			return false
 	return true
+
+
+## True if two cells are less than 4 tiles apart (in both directions).
+func is_near(a: Vector2i, b: Vector2i) -> bool:
+	return absi(a.x - b.x) < 4 and absi(a.y - b.y) < 4
 
 
 ## Deletes the old spawners (and their enemies) and creates the new ones.
@@ -505,9 +546,9 @@ func create_spawners() -> void:
 		add_spawner(air_spawner_scene, cell, false)
 
 
-func add_spawner(scene: PackedScene, cell: Vector2i, on_floor: bool) -> void:
+func add_spawner(scene: PackedScene, cell: Vector2i, on_floor: bool) -> Node2D:
 	if scene == null:
-		return
+		return null
 	var spawner := scene.instantiate() as Node2D
 	# Ground enemies have their feet at their origin: put them on the floor
 	# surface (bottom of the cell). Flying enemies go in the centre of the cell.
@@ -515,7 +556,77 @@ func add_spawner(scene: PackedScene, cell: Vector2i, on_floor: bool) -> void:
 	if on_floor:
 		local.y += TILE_SIZE / 2.0
 	spawner.position = get_grid_offset() + local
+	spawner.set("cell", cell)  # so we know which tile to clear when it moves
 	spawners.add_child(spawner)
+	return spawner
+
+
+# ---------------------------------------------------------------------------
+# Moving spawners during the game
+# ---------------------------------------------------------------------------
+
+## Every "relocate_interval" seconds, a few spawners move to a new place.
+func _process(delta: float) -> void:
+	relocate_time_left -= delta
+	if relocate_time_left <= 0:
+		relocate_time_left = relocate_interval
+		relocate_spawners()
+
+
+## Retires "spawners_to_move" random spawners and creates new ones of the
+## same type (ground or air) somewhere else, away from the player.
+func relocate_spawners() -> void:
+	var movable := get_working_spawners()
+	var player_x := get_player_cell_x()
+
+	for i in mini(spawners_to_move, movable.size()):
+		var old: Node2D = movable.pop_at(rng.randi_range(0, movable.size() - 1))
+		var old_cell: Vector2i = old.get("cell")
+		var is_air := air_spawner_cells.has(old_cell)
+
+		# Remove the old one: forget its cell, repaint its tile, retire it
+		ground_spawner_cells.erase(old_cell)
+		air_spawner_cells.erase(old_cell)
+		refresh_background_cell(old_cell)
+		old.call("retire")
+
+		# Create the new one somewhere else
+		var new_cell := Vector2i(-1, -1)
+		if is_air:
+			new_cell = pick_air_spawner_cell(player_x, old_cell)
+		else:
+			new_cell = pick_ground_spawner_cell(player_x, old_cell)
+		if new_cell.x == -1:
+			continue  # no good spot this time: one spawner less until next time
+
+		var new_spawner: Node2D = null
+		if is_air:
+			air_spawner_cells.append(new_cell)
+			new_spawner = add_spawner(air_spawner_scene, new_cell, false)
+		else:
+			ground_spawner_cells.append(new_cell)
+			new_spawner = add_spawner(ground_spawner_scene, new_cell, true)
+		refresh_background_cell(new_cell)
+		if new_spawner != null:
+			new_spawner.call("show_effect")  # it appears with a flash
+
+
+## Spawners that are still summoning (not the retiring ones).
+## Only real spawners count: the "Spawners" node also holds their summon
+## effects for a moment, and those must be skipped.
+func get_working_spawners() -> Array:
+	var result: Array = []
+	for child in spawners.get_children():
+		if child.has_method("retire") and not child.get("retiring"):
+			result.append(child)
+	return result
+
+
+## Column where the player is now (or the starting column if there is none).
+func get_player_cell_x() -> int:
+	if player == null:
+		return get_spawn_cell().x
+	return world_to_cell(player.global_position).x
 
 
 # ---------------------------------------------------------------------------
@@ -715,47 +826,80 @@ func cell_to_world(cell: Vector2i) -> Vector2:
 	return to_global(get_grid_offset() + local)
 
 
-## The surface someone standing on "cell" can walk along without falling or
-## jumping. Returns Vector2i(left_x, right_x).
-func get_segment(cell: Vector2i) -> Vector2i:
-	var left := cell.x
-	while is_standable(left - 1, cell.y):
-		left -= 1
-	var right := cell.x
-	while is_standable(right + 1, cell.y):
-		right += 1
-	return Vector2i(left, right)
+# ---------------------------------------------------------------------------
+# Pathfinding for enemies
+#
+# 1. Navigation graph: every cell the player can stand on, and the cells it
+#    can get to with ONE move (walk, fall or jump, from get_moves()). Built
+#    once per map, the first time an enemy asks.
+# 2. Distance field: for a goal cell (where the player stands), how many
+#    moves every cell needs to get there. It is a breadth-first search that
+#    starts AT the goal and goes backwards. One search serves every enemy.
+# 3. Each enemy takes the move that lowers its distance. Dead ends (like a
+#    pillar top with no way up) are never "closer", so they are never chosen.
+# ---------------------------------------------------------------------------
+
+## Forgets the graph (called for every new map).
+func clear_navigation() -> void:
+	nav_moves = {}
+	nav_incoming = {}
+	nav_fields = {}
 
 
-## Best upward jump to get closer to "goal", taking off from anywhere on the
-## current surface. Returns [takeoff_cell, landing_cell], or [] if none.
-func find_up_jump(from: Vector2i, goal: Vector2i) -> Array:
-	if not is_standable(from.x, from.y):
-		return []
-	var segment := get_segment(from)
-	var best: Array = []
-	var best_score := 999999
+func build_navigation() -> void:
+	for cell in reachable:
+		var moves := get_moves(cell)
+		nav_moves[cell] = moves
+		# Also remember the moves backwards (needed by the distance field)
+		for target in moves:
+			if not nav_incoming.has(target):
+				nav_incoming[target] = []
+			nav_incoming[target].append(cell)
 
-	for x in range(segment.x, segment.y + 1):
-		var takeoff := Vector2i(x, from.y)
-		for move in get_moves(takeoff):
-			if move.y >= from.y:
-				continue  # only jumps that go up
-			# Land close to the goal, without walking too much first
-			var score: int = absi(move.x - goal.x) + absi(move.y - goal.y) * 2 + absi(x - from.x)
-			if score < best_score:
-				best_score = score
-				best = [takeoff, move]
+
+## Moves needed from every cell to reach "goal" (cells that can't reach it
+## are not in the Dictionary). Results are remembered for each goal.
+func get_distance_field(goal: Vector2i) -> Dictionary:
+	if nav_moves.is_empty():
+		build_navigation()
+	if nav_fields.has(goal):
+		return nav_fields[goal]
+
+	var field := {goal: 0}
+	var queue: Array = [goal]
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for previous in nav_incoming.get(cell, []):
+			if not field.has(previous):
+				field[previous] = field[cell] + 1
+				queue.append(previous)
+
+	if nav_fields.size() > 100:
+		nav_fields.clear()  # don't keep too many old fields
+	nav_fields[goal] = field
+	return field
+
+
+## The next cell to go to from "from" to get closer to "goal" (one move:
+## walk, fall or jump). Returns (-1, -1) if already there or no path exists.
+func get_next_move(from: Vector2i, goal: Vector2i) -> Vector2i:
+	var field := get_distance_field(goal)
+	if from == goal or not field.has(from):
+		return Vector2i(-1, -1)
+
+	var best := Vector2i(-1, -1)
+	var best_distance: int = field[from]
+	var best_gap := 999999
+	for move in nav_moves.get(from, []):
+		if not field.has(move):
+			continue
+		var distance: int = field[move]
+		var gap := absi(move.x - goal.x)  # tie-break: closer to the goal sideways
+		if distance < best_distance or (distance == best_distance and best.x != -1 and gap < best_gap):
+			best_distance = distance
+			best_gap = gap
+			best = move
 	return best
-
-
-## Landing cell across a gap at the same height, or (-1, -1) if too far.
-func find_gap_landing(from: Vector2i, dir: int) -> Vector2i:
-	for distance in range(2, max_jump_distance + 1):
-		var target := Vector2i(from.x + distance * dir, from.y)
-		if is_standable(target.x, target.y) and jump_path_clear(from, target):
-			return target
-	return Vector2i(-1, -1)
 
 
 # ---------------------------------------------------------------------------

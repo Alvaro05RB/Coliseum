@@ -18,6 +18,14 @@ const RING_RADIUS_IN_TEXTURE := 54.0
 
 
 func _ready() -> void:
+	# Make the particles reach exactly "radius", so what you see is the area
+	# that got hit. A particle with speed v that slows down by "damping" every
+	# second travels v * v / (2 * damping) pixels, so v = sqrt(2 * damping * radius).
+	var fastest := sqrt(2.0 * burst.damping_max * radius)
+	burst.initial_velocity_max = fastest
+	burst.initial_velocity_min = fastest * 0.55
+	embers.emission_sphere_radius = radius * 0.5
+
 	burst.emitting = true
 	embers.emitting = true
 

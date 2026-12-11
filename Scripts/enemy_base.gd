@@ -3,12 +3,10 @@ extends CharacterBody2D
 ## Base script shared by all ground enemies (EnemyAdrian, EnemyLuis...).
 ## It has everything they do the same way:
 ##   - health, hit flash, hit / death animations and going back to the pool
-##   - moving around the coliseum to reach the player:
-##       player HIGHER:  walks to a good spot and jumps up to a platform
-##                       (platforms are one-way, so he jumps through them)
-##       player LOWER:   walks off the edge of the platform he is on
-##                       (he can never go DOWN through a platform)
-##       same level:     walks to the player, jumping over pillars and gaps
+##   - moving around the coliseum to reach the player, using the coliseum's
+##     pathfinding: each step is a walk, a fall off an edge or a jump.
+##     (Platforms are one-way: he jumps up through them, but can only go
+##     down by walking off an edge.)
 ##
 ## Each enemy "extends Enemy" and writes its own think() (what to do each
 ## frame) and on_attack_frame() (what happens during its attack animation).
@@ -34,10 +32,6 @@ const TILE_SIZE_PX := 64.0
 @export var min_jump_height: float = 80.0
 ## Max horizontal speed while in the air.
 @export var air_speed: float = 360.0
-
-@export_group("Navigation")
-## Seconds between path recalculations (finding a jump is a bit expensive).
-@export var replan_time: float = 0.4
 
 @export_group("Reactions")
 ## How many hits in a row make him flinch. After that, hits still hurt but
@@ -78,9 +72,7 @@ var spawner: Node = null
 var has_air_target: bool = false
 var air_target_x: float = 0.0
 
-# Plan for jumping up: [takeoff_cell, landing_cell] or []
-var up_plan: Array = []
-var replan_left: float = 0.0
+# Pathfinding
 var player_cell := Vector2i(-1, -1)  # last cell where the player was standing
 
 # Reactions
@@ -105,8 +97,6 @@ func reset_enemy() -> void:
 	is_hurt = false
 	has_air_target = false
 	cooldown_left = 0.0
-	replan_left = 0.0
-	up_plan = []
 	flinch_count = 0
 	flinch_reset_left = 0.0
 	velocity = Vector2.ZERO
@@ -121,7 +111,6 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	cooldown_left -= delta
-	replan_left -= delta
 	flinch_reset_left -= delta
 	if flinch_reset_left <= 0:
 		flinch_count = 0
@@ -194,13 +183,38 @@ func move_towards_player() -> void:
 	if player_cell.x == -1:
 		return
 
+	# Ask the coliseum for the next step of the shortest path to the player
 	var my_cell := coliseum.get_standing_cell(global_position)
-	if player_cell.y < my_cell.y:
-		chase_up(my_cell)
-	elif player_cell.y > my_cell.y:
-		chase_down(my_cell)
-	else:
-		chase_same_level(my_cell)
+	var next := coliseum.get_next_move(my_cell, player_cell)
+	if next.x == -1:
+		# Same cell as the player, or no path: just get closer
+		walk_towards(player.global_position.x)
+		return
+	follow_move(my_cell, next)
+
+
+## Does ONE move of the path: walk to the next cell, walk off an edge to fall
+## onto it, or jump to it.
+func follow_move(from: Vector2i, to: Vector2i) -> void:
+	var to_x := coliseum.cell_to_world(to).x
+
+	# 1. Walk: the cell right beside, on the same floor
+	if to.y == from.y and absi(to.x - from.x) == 1 and coliseum.is_standable(to.x, to.y):
+		walk_towards(to_x)
+		return
+
+	# 2. Fall: step off the edge into the cell beside, and land on "to"
+	if to.y > from.y and absi(to.x - from.x) == 1 and coliseum.fall_from(to.x, from.y) == to:
+		drop_into(Vector2i(to.x, from.y))
+		return
+
+	# 3. Jump: line up with the middle of this cell first (that's where the
+	#    coliseum checked the jump from), then jump just as high as needed
+	var takeoff_x := coliseum.cell_to_world(from).x
+	if absf(takeoff_x - global_position.x) > 10:
+		walk_towards(takeoff_x)
+		return
+	jump(to_x, (from.y - to.y) * TILE_SIZE_PX)
 
 
 ## Reaction to the player's sword: if the player swings close to him, he
@@ -254,79 +268,6 @@ func find_dodge_landing(my_cell: Vector2i) -> Vector2i:
 			best_score = score
 			best = cell
 	return best
-
-
-## Player is higher: walk to the takeoff cell, then jump to the landing cell.
-func chase_up(my_cell: Vector2i) -> void:
-	if replan_left <= 0:
-		replan_left = replan_time
-		up_plan = coliseum.find_up_jump(my_cell, player_cell)
-
-	if up_plan.is_empty():
-		walk_towards(player.global_position.x)  # nothing to jump to: get closer
-		return
-
-	var takeoff: Vector2i = up_plan[0]
-	var landing: Vector2i = up_plan[1]
-	var takeoff_x := coliseum.cell_to_world(takeoff).x
-	if absf(takeoff_x - global_position.x) <= 6:
-		# Only as high as needed, so he doesn't pass through the landing
-		# platform and end up on another one above it
-		jump(coliseum.cell_to_world(landing).x, (takeoff.y - landing.y) * TILE_SIZE_PX)
-		up_plan = []  # make a new plan after landing
-		replan_left = 0
-	else:
-		walk_towards(takeoff_x)
-
-
-## Player is lower: leave this platform by walking off one of its edges.
-## (He can't drop through a platform, only walk off it.)
-func chase_down(my_cell: Vector2i) -> void:
-	var segment := coliseum.get_segment(my_cell)
-	var dir := 0
-	if player_cell.x < segment.x:
-		dir = -1  # the player is past the left edge
-	elif player_cell.x > segment.y:
-		dir = 1   # the player is past the right edge
-	elif my_cell.x - segment.x <= segment.y - my_cell.x:
-		dir = -1  # the player is below the platform: use the nearest edge
-	else:
-		dir = 1
-
-	# The empty cell just past that edge
-	var edge_x := segment.x - 1
-	if dir == 1:
-		edge_x = segment.y + 1
-	drop_into(Vector2i(edge_x, my_cell.y))
-
-
-## Same height: walk to the player, jumping over obstacles and gaps.
-func chase_same_level(my_cell: Vector2i) -> void:
-	var dir := 1 if player.global_position.x > global_position.x else -1
-	var next_x := my_cell.x + dir
-
-	if coliseum.is_standable(next_x, my_cell.y):
-		walk(dir)
-	elif coliseum.body_fits(next_x, my_cell.y):
-		# A gap: jump over it if there is ground close enough, otherwise walk off
-		var landing := coliseum.find_gap_landing(my_cell, dir)
-		if landing.x != -1:
-			# Take off from the very edge of the platform, like the player would
-			var edge_x := coliseum.cell_to_world(my_cell).x + dir * 16
-			if (edge_x - global_position.x) * dir > 2:
-				walk(dir)  # not at the edge yet
-			else:
-				jump(coliseum.cell_to_world(landing).x, 0.0)
-		else:
-			drop_into(Vector2i(next_x, my_cell.y))
-	else:
-		# A pillar in the way: jump just high enough to get on top of it
-		var obstacle_height := max_jump_tiles()
-		for h in range(1, max_jump_tiles() + 1):
-			if coliseum.is_standable(next_x, my_cell.y - h):
-				obstacle_height = h
-				break
-		jump(global_position.x + dir * TILE_SIZE_PX * 2, obstacle_height * TILE_SIZE_PX)
 
 
 # ---------------------------------------------------------------------------
@@ -438,12 +379,6 @@ func jump(target_x: float, rise: float) -> void:
 	air_target_x = target_x
 	if absf(target_x - global_position.x) > 4:
 		set_facing(1 if target_x > global_position.x else -1)
-
-
-## How many tiles high his strongest jump reaches.
-func max_jump_tiles() -> int:
-	var max_height := jump_velocity * jump_velocity / (2.0 * get_gravity().y)
-	return int(max_height / TILE_SIZE_PX)
 
 
 ## In the air: move towards the target at full speed, only slowing down in
