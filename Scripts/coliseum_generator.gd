@@ -18,7 +18,9 @@ const PLATFORM := 2
 
 # Tileset info (see Tilesets/coliseum_tileset.tres)
 const TILE_SIZE := 64
-const SOURCE_ID := 0
+## Tile themes: each one is a different image source in the TileSet (same
+## tiles and collisions, different art). Their order matches the TileSet.
+const THEME_NAMES := ["Neon Grid", "Ember Forge", "Toxic Lab", "Crystal Vault", "Royal Arena"]
 const WALL_TILE := Vector2i(0, 0)
 const FLOOR_TILE := Vector2i(1, 0)
 const PLATFORM_TILE := Vector2i(2, 0)
@@ -33,6 +35,11 @@ const AIR_SPAWNER_TILE := Vector2i(3, 1)
 @export var map_seed: int = 0
 ## If greater than 0, tests seeds 1..N on start and prints the results.
 @export var batch_test_count: int = 0
+
+@export_group("Look")
+## Tile theme: -1 = a random one every time the game starts, or 0 to 4 to
+## always use the same one (see THEME_NAMES).
+@export var tile_theme: int = -1
 
 @export_group("Arena size (tiles)")
 @export var width: int = 40
@@ -88,6 +95,7 @@ const AIR_SPAWNER_TILE := Vector2i(3, 1)
 @onready var power_ups: Node2D = $PowerUps
 
 var rng := RandomNumberGenerator.new()
+var theme_source: int = 0  # TileSet source used to paint (the chosen theme)
 var grid: Array = []
 var current_seed: int = 0
 
@@ -113,6 +121,7 @@ var power_up_time_left: float = 0.0
 
 func _ready() -> void:
 	add_to_group("coliseum")  # so enemies can find it
+	choose_theme()
 	if batch_test_count > 0:
 		run_batch_test(batch_test_count)
 
@@ -120,6 +129,20 @@ func _ready() -> void:
 	if start_seed == 0:
 		start_seed = randi_range(1, 999999)
 	generate(start_seed)
+
+
+## Picks the tile theme for this game. It uses Godot's normal random numbers
+## (not the map seed), so the same seed always gives the same layout, just
+## maybe with a different look.
+func choose_theme() -> void:
+	var theme_count := ground.tile_set.get_source_count()
+	var index := tile_theme
+	if index < 0 or index >= theme_count:
+		index = randi_range(0, theme_count - 1)
+	# The source's ID in the TileSet (normally the same as its position)
+	theme_source = ground.tile_set.get_source_id(index)
+	if index < THEME_NAMES.size():
+		print("Coliseum theme: ", THEME_NAMES[index])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -451,9 +474,9 @@ func paint_tiles() -> void:
 		for x in width:
 			var cell := Vector2i(x, y)
 			if grid[y][x] == SOLID:
-				ground.set_cell(cell, SOURCE_ID, get_solid_tile(x, y))
+				ground.set_cell(cell, theme_source, get_solid_tile(x, y))
 			elif grid[y][x] == PLATFORM:
-				ground.set_cell(cell, SOURCE_ID, PLATFORM_TILE)
+				ground.set_cell(cell, theme_source, PLATFORM_TILE)
 
 			if not is_border(x, y):
 				refresh_background_cell(cell)
@@ -469,7 +492,7 @@ func refresh_background_cell(cell: Vector2i) -> void:
 		bg_tile = GROUND_SPAWNER_TILE
 	elif air_spawner_cells.has(cell):
 		bg_tile = AIR_SPAWNER_TILE
-	background.set_cell(cell, SOURCE_ID, bg_tile)
+	background.set_cell(cell, theme_source, bg_tile)
 
 
 func get_solid_tile(x: int, y: int) -> Vector2i:
