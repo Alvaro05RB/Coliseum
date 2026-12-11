@@ -154,6 +154,7 @@ func try_to_attack() -> void:
 
 ## The animation script emits this on the frame the cannon fires.
 func _on_attack_fired(muzzle_position: Vector2, _facing_direction: int) -> void:
+	Audio.play("plasma_shot")
 	var bolt := projectile_scene.instantiate() as Node2D
 	get_tree().current_scene.add_child(bolt)
 	bolt.global_position = muzzle_position
@@ -188,8 +189,10 @@ func take_damage(amount: int) -> void:
 		collision_layer = 0  # the player's attacks can't hit it anymore
 		hp_bar.visible = false
 		play_death()
+		Audio.play("enemy_death")  # quiet and limited: many can die at once
 		get_tree().call_group("run", "add_score", score_value, global_position)
 	else:
+		Audio.play("enemy_hit")
 		play_hit()
 
 

@@ -91,6 +91,7 @@ func has_room() -> bool:
 func summon() -> void:
 	is_summoning = true
 	show_effect()
+	Audio.play("summon")
 	await get_tree().create_timer(summon_time).timeout
 	is_summoning = false
 

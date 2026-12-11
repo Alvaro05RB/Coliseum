@@ -314,6 +314,7 @@ func start_dash() -> void:
 	is_attacking = false
 	is_hurt = false
 	play_action("Dash")
+	Audio.play("dash")
 
 	# Stretch quickly in the dash direction, then back to normal
 	sprite.scale = Vector2(1.25, 0.85)
@@ -410,6 +411,8 @@ func start_attack() -> void:
 	attack_count += 1
 	play_action("Attack")
 	sprite.frame = 0
+	if form == "Melee":
+		Audio.play("sword_swing")  # Ranged makes its sound when the gun fires
 
 
 ## The damage is done on one specific frame of the attack animation:
@@ -433,6 +436,7 @@ func shoot_bolt() -> void:
 	get_parent().add_child(bolt)
 	bolt.global_position = global_position + Vector2(muzzle_offset.x * facing, muzzle_offset.y)
 	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, ranged_damage)
+	Audio.play("bolt_shoot")
 	if piercing_time_left > 0:
 		bolt.set("max_hits", 999)  # Piercing shots: goes through every enemy
 
@@ -506,6 +510,7 @@ func hit_enemies() -> void:
 		if body.has_method("take_damage") and not body.get("is_dead"):
 			body.call("take_damage", attack_damage)
 			blood_hunt_lifesteal(attack_damage)
+			Audio.play("sword_hit")  # limited in Audio, so many hits = one clang
 
 
 # ---------------------------------------------------------------------------
@@ -532,6 +537,7 @@ func take_damage(amount: int) -> void:
 	if hp == 0:
 		die()
 	else:
+		Audio.play("player_hurt")
 		play_hit()
 
 
@@ -562,6 +568,7 @@ func die() -> void:
 	if is_dashing:
 		end_dash()
 	is_dead = true
+	Audio.play("player_death")
 	is_attacking = false
 	is_hurt = false
 	sword_aura.visible = false
@@ -676,6 +683,7 @@ func rewind() -> void:
 
 	# Effects where he leaves
 	spawn_afterimage(rewind_color)
+	Audio.play("rewind")
 	spawn_flash(global_position)
 
 	# Back in time
@@ -716,6 +724,7 @@ func rewind() -> void:
 ## Called by a power-up when the player touches it.
 ## There is no cooldown: picking another one just refills it.
 func apply_power_up(kind: String) -> void:
+	Audio.play("powerup")
 	match kind:
 		"shield":
 			shield_hits = shield_max_hits
@@ -766,6 +775,7 @@ func update_power_ups(delta: float) -> void:
 func block_with_shield() -> void:
 	shield_hits -= 1
 	shield_grace_left = shield_grace_time  # forgiveness for the next hit
+	Audio.play("shield_block")
 	spawn_hit_flash(sprite.global_position, Color(0.4, 0.7, 1.0, 0.9))
 	# The bubble "pops" a little
 	shield_bubble.scale = Vector2(1.45, 1.55)
@@ -809,6 +819,7 @@ func update_buff_bar(bar: ProgressBar, value: float, max_value: float, useful: b
 ## Deals rewind_damage to every enemy closer than rewind_radius to "centre"
 ## and shows the explosion effect (its ring grows to that same radius).
 func rewind_explosion(centre: Vector2) -> void:
+	Audio.play("explosion")
 	# Ground enemies are in the "enemies" group, flying ones in "flying_enemies"
 	var targets := get_tree().get_nodes_in_group("enemies")
 	targets.append_array(get_tree().get_nodes_in_group("flying_enemies"))

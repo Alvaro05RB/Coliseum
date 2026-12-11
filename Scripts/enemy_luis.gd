@@ -86,6 +86,7 @@ func on_attack_frame(frame: int) -> void:
 
 
 func throw_cards() -> void:
+	Audio.play("card_throw")
 	var card := projectile_scene.instantiate() as Node2D
 	get_tree().current_scene.add_child(card)
 	card.global_position = muzzle.global_position

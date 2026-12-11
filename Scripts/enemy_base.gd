@@ -461,6 +461,7 @@ func take_damage(amount: int) -> void:
 	if hp == 0:
 		die()
 	elif flinch_count < max_flinches:
+		Audio.play("enemy_hit")
 		play_hit()
 	# else: he has flinched too many times in a row, so this hit doesn't
 	# interrupt him (he can finish his attack even if the player spams)
@@ -482,6 +483,7 @@ func play_hit() -> void:
 
 func die() -> void:
 	is_dead = true
+	Audio.play("enemy_death")  # quiet and limited: many can die at once
 	is_attacking = false
 	is_hurt = false
 	collision_layer = 0  # the player's attacks can't hit him anymore

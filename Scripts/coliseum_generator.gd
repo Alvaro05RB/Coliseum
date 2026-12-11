@@ -143,6 +143,7 @@ func choose_theme() -> void:
 	theme_source = ground.tile_set.get_source_id(index)
 	if index < THEME_NAMES.size():
 		print("Coliseum theme: ", THEME_NAMES[index])
+	Audio.play_music(index)  # each theme has its own music
 
 
 func _unhandled_input(event: InputEvent) -> void:
