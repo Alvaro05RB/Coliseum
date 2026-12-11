@@ -7,7 +7,7 @@ extends Enemy
 ## Damage of EACH hit. The attack animation has 2 slashes: 2 x 75 = 150.
 @export var damage_per_hit: int = 75
 ## He attacks when the player is closer than this (pixels).
-@export var attack_range: float = 90.0
+@export var attack_range: float = 130.0
 ## Max height difference (pixels) to attack.
 @export var max_attack_height: float = 120.0
 ## Frames of the "attack" animation where a blade hits (the two slashes).

@@ -3,6 +3,7 @@
 [ext_resource type="Texture2D" uid="uid://3o54njx61r7p" path="res://Sprites/Player.png" id="1_ebmjs"]
 [ext_resource type="PackedScene" path="res://Scenes/coliseum.tscn" id="2_coliseum"]
 [ext_resource type="Script" path="res://Scripts/player.gd" id="3_player"]
+[ext_resource type="PackedScene" path="res://Scenes/player_bolt.tscn" id="4_bolt"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -289,7 +290,7 @@ animations = [{
 }],
 "loop": 0,
 "name": &"Melee_Attack",
-"speed": 24.0
+"speed": 18.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -405,7 +406,7 @@ animations = [{
 }],
 "loop": 0,
 "name": &"Ranged_Attack",
-"speed": 10.0
+"speed": 27.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -553,6 +554,28 @@ animations = [{
 "loop": true,
 "name": &"Ranged_Fall",
 "speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i2p71")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xa8c5")
+}],
+"loop": true,
+"name": &"Melee_Dash",
+"speed": 14.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vuohh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3gvs5")
+}],
+"loop": true,
+"name": &"Ranged_Dash",
+"speed": 14.0
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_hdkt6"]
@@ -560,7 +583,16 @@ radius = 16.0
 height = 104.0
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_sword"]
-size = Vector2(90, 100)
+size = Vector2(140, 120)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_recover_fill"]
+bg_color = Color(0.85, 0.65, 1, 0.45)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
 bg_color = Color(0.07, 0.03, 0.1, 0.55)
@@ -581,16 +613,108 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="Gradient_glow"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
+gradient = SubResource("Gradient_glow")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_sparkles"]
+colors = PackedColorArray(1, 0.85, 1, 1, 0.6, 0.3, 1, 0)
+
+[sub_resource type="Gradient" id="Gradient_tether"]
+colors = PackedColorArray(0.8, 0.55, 1, 0.9, 0.6, 0.35, 1, 0.15)
+
+[sub_resource type="Gradient" id="Gradient_dash_red"]
+colors = PackedColorArray(1, 0.85, 0.7, 1, 1, 0.15, 0.1, 0)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_dash"]
+size = Vector2(70, 100)
+
+[sub_resource type="Gradient" id="Gradient_aura_sparkles"]
+colors = PackedColorArray(0.85, 0.97, 1, 1, 0.2, 0.55, 1, 0)
+
+[sub_resource type="Curve" id="Curve_slash"]
+_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.5, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="Gradient" id="Gradient_slash"]
+colors = PackedColorArray(0.95, 1, 1, 1, 0.3, 0.65, 1, 0.7)
+
 [node name="Game" type="Node2D" unique_id=555444195]
 
 [node name="Coliseum" parent="." instance=ExtResource("2_coliseum")]
 player = NodePath("../Player")
 
+[node name="RewindShadow" type="AnimatedSprite2D" parent="."]
+material = SubResource("CanvasItemMaterial_add")
+modulate = Color(0.75, 0.5, 1.2, 0.7)
+sprite_frames = SubResource("SpriteFrames_0yqnl")
+animation = &"Melee_Idle"
+
+
+[node name="Glow" type="Sprite2D" parent="RewindShadow"]
+show_behind_parent = true
+modulate = Color(0.7, 0.4, 1, 0.8)
+material = SubResource("CanvasItemMaterial_add")
+scale = Vector2(1.6, 2.4)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Sparkles" type="CPUParticles2D" parent="RewindShadow"]
+material = SubResource("CanvasItemMaterial_add")
+amount = 18
+lifetime = 0.9
+local_coords = false
+emission_shape = 3
+emission_rect_extents = Vector2(22, 45)
+direction = Vector2(0, -1)
+spread = 25.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 15.0
+initial_velocity_max = 45.0
+scale_amount_min = 2.0
+scale_amount_max = 3.5
+color_ramp = SubResource("Gradient_sparkles")
+
+[node name="RewindTether" type="Line2D" parent="."]
+material = SubResource("CanvasItemMaterial_add")
+width = 3.0
+gradient = SubResource("Gradient_tether")
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="Dot1" type="Sprite2D" parent="RewindTether"]
+modulate = Color(0.85, 0.6, 1, 1)
+scale = Vector2(0.3, 0.3)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Dot2" type="Sprite2D" parent="RewindTether"]
+modulate = Color(0.85, 0.6, 1, 1)
+scale = Vector2(0.3, 0.3)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Dot3" type="Sprite2D" parent="RewindTether"]
+modulate = Color(0.85, 0.6, 1, 1)
+scale = Vector2(0.3, 0.3)
+texture = SubResource("GradientTexture2D_glow")
 [node name="Player" type="CharacterBody2D" parent="." unique_id=963685317]
 collision_layer = 2
 position = Vector2(0, -64)
 script = ExtResource("3_player")
 hp_bar = NodePath("../HUD/HPBar")
+recover_bar = NodePath("../HUD/HPRecoverBar")
+rewind_label = NodePath("../HUD/RewindLabel")
+rewind_shadow = NodePath("../RewindShadow")
+rewind_tether = NodePath("../RewindTether")
+ranged_projectile_scene = ExtResource("4_bolt")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Player" unique_id=926355775]
 sprite_frames = SubResource("SpriteFrames_0yqnl")
@@ -605,11 +729,72 @@ shape = SubResource("CapsuleShape2D_hdkt6")
 [node name="SwordHitbox" type="Area2D" parent="Player"]
 collision_layer = 0
 collision_mask = 4
-position = Vector2(55, 0)
+position = Vector2(75, 0)
 monitorable = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player/SwordHitbox"]
 shape = SubResource("RectangleShape2D_sword")
+
+[node name="DashHitbox" type="Area2D" parent="Player"]
+collision_layer = 0
+collision_mask = 4
+position = Vector2(0, 8)
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/DashHitbox"]
+shape = SubResource("RectangleShape2D_dash")
+
+[node name="DashParticles" type="CPUParticles2D" parent="Player"]
+material = SubResource("CanvasItemMaterial_add")
+position = Vector2(0, 8)
+emitting = false
+amount = 40
+lifetime = 0.5
+local_coords = false
+emission_shape = 3
+emission_rect_extents = Vector2(18, 45)
+direction = Vector2(0, -1)
+spread = 180.0
+gravity = Vector2(0, -40)
+initial_velocity_min = 10.0
+initial_velocity_max = 50.0
+scale_amount_min = 2.0
+scale_amount_max = 4.0
+color_ramp = SubResource("Gradient_dash_red")
+
+[node name="SwordAura" type="Node2D" parent="Player"]
+position = Vector2(16, 40)
+
+[node name="Glow" type="Sprite2D" parent="Player/SwordAura"]
+modulate = Color(0.3, 0.65, 1, 0.55)
+material = SubResource("CanvasItemMaterial_add")
+scale = Vector2(1.7, 0.8)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Sparkles" type="CPUParticles2D" parent="Player/SwordAura"]
+material = SubResource("CanvasItemMaterial_add")
+amount = 20
+lifetime = 0.6
+local_coords = false
+emission_shape = 3
+emission_rect_extents = Vector2(34, 10)
+direction = Vector2(0, -1)
+spread = 40.0
+gravity = Vector2(0, -20)
+initial_velocity_min = 10.0
+initial_velocity_max = 35.0
+scale_amount_min = 1.5
+scale_amount_max = 3.0
+color_ramp = SubResource("Gradient_aura_sparkles")
+
+[node name="SlashArc" type="Line2D" parent="Player"]
+visible = false
+material = SubResource("CanvasItemMaterial_add")
+width = 22.0
+width_curve = SubResource("Curve_slash")
+gradient = SubResource("Gradient_slash")
+begin_cap_mode = 2
+end_cap_mode = 2
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -622,12 +807,31 @@ theme_override_colors/font_color = Color(0.6, 0.4, 0.8, 0.85)
 theme_override_font_sizes/font_size = 18
 text = "HP"
 
-[node name="HPBar" type="ProgressBar" parent="HUD"]
+[node name="HPRecoverBar" type="ProgressBar" parent="HUD"]
 offset_left = 56.0
 offset_top = 16.0
 offset_right = 336.0
 offset_bottom = 38.0
 theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_recover_fill")
+value = 100.0
+show_percentage = false
+
+[node name="HPBar" type="ProgressBar" parent="HUD"]
+offset_left = 56.0
+offset_top = 16.0
+offset_right = 336.0
+offset_bottom = 38.0
+theme_override_styles/background = SubResource("StyleBoxEmpty_none")
 theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
 value = 100.0
 show_percentage = false
+
+[node name="RewindLabel" type="Label" parent="HUD"]
+offset_left = 56.0
+offset_top = 42.0
+offset_right = 336.0
+offset_bottom = 64.0
+theme_override_colors/font_color = Color(0.75, 0.55, 1, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "[C] REWIND"

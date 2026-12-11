@@ -1,6 +1,7 @@
 extends Area2D
-## Enemy projectile. Used by EnemyLuis (cards, homing) and the Orbital
-## Sentinel (plasma bolt, homing_time = 0 so it flies straight).
+## Projectile. Used by EnemyLuis (cards, homing), the Orbital Sentinel
+## (plasma bolt) and the player's Ranged form (energy bolt). The last two have
+## homing_time = 0 so they fly straight.
 ##
 ## Movement: for the first "homing_time" seconds it curves towards the player.
 ## The turning is strongest at the start and fades out smoothly, then it flies
@@ -46,7 +47,10 @@ var speed: float = 400.0
 var damage: int = 100
 var time_alive: float = 0.0
 var coliseum: Coliseum = null
-var player: Player = null
+# Homing target. Typed as Node2D (not Player) on purpose: the Player script
+# loads the player's bolt, which uses this script, so naming the Player class
+# here would make the two scripts need each other while loading.
+var player: Node2D = null
 var sprite_scale := Vector2.ONE
 var glow_scale := Vector2.ONE
 
@@ -54,7 +58,7 @@ var glow_scale := Vector2.ONE
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
-	player = get_tree().get_first_node_in_group("player") as Player
+	player = get_tree().get_first_node_in_group("player") as Node2D
 
 	sprite_scale = sprite.scale
 	glow_scale = glow.scale
@@ -81,7 +85,7 @@ func _physics_process(delta: float) -> void:
 	time_alive += delta
 
 	# Homing: turn the direction a little towards the player
-	if time_alive < homing_time and player != null and not player.is_dead:
+	if time_alive < homing_time and player != null and not player.get("is_dead"):
 		var wanted_angle := (player.global_position - global_position).angle()
 		# Turning fades smoothly from 100% at launch to 0% at homing_time
 		var strength := 1.0 - smoothstep(0.0, homing_time, time_alive)
@@ -130,8 +134,11 @@ func explode() -> void:
 	queue_free()
 
 
-## Only the player is in this Area2D's collision mask.
+## The collision mask decides who can be hit: the player (enemy projectiles)
+## or enemies (the player's bolt). It only damages ONE target, then explodes.
 func _on_body_entered(body: Node2D) -> void:
+	if is_queued_for_deletion():
+		return  # already hit someone this frame
 	if body.has_method("take_damage"):
 		body.call("take_damage", damage)
 	explode()

@@ -549,6 +549,8 @@ func place_player() -> void:
 	player.global_position = get_spawn_position()
 	if player is CharacterBody2D:
 		player.velocity = Vector2.ZERO  # don't keep falling speed after regenerating
+	if player.has_method("clear_rewind_history"):
+		player.call("clear_rewind_history")  # the shadow must not stay in the old map
 
 	var camera := player.get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
