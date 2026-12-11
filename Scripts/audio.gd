@@ -31,7 +31,18 @@ const SFX := {
 	"card_throw":   {"volume": -12.0, "max": 3, "gap": 0.08},
 	"plasma_shot":  {"volume": -10.0, "max": 2, "gap": 0.1},
 	"summon":       {"volume": -19.0, "max": 2, "gap": 0.15},
+	# Boss
+	"boss_warning":   {"volume": -14.0, "max": 1, "gap": 1.0},
+	"boss_charge":    {"volume": -9.0,  "max": 1, "gap": 0.3},
+	"boss_beam_warn": {"volume": -15.0, "max": 3, "gap": 0.1},
+	"boss_beam":      {"volume": -6.0,  "max": 3, "gap": 0.1},
+	"boss_roar":      {"volume": -4.0,  "max": 1, "gap": 1.0},
+	"boss_slam":      {"volume": -5.0,  "max": 1, "gap": 0.5},
+	"boss_death":     {"volume": -2.0,  "max": 1, "gap": 1.0},
 }
+
+## Music during the boss fight (replaces the theme music until it dies).
+const BOSS_MUSIC := {"file": "boss", "volume": -3.5}
 
 ## One music file per tile theme, in the same order as Coliseum.THEME_NAMES,
 ## with a volume correction so all of them sound about as loud.
@@ -53,6 +64,7 @@ var last_played: Dictionary = {} # sound name -> time (seconds) it last played
 var players: Array = []          # AudioStreamPlayer pool for sound effects
 var music_player: AudioStreamPlayer
 var music_index: int = -1
+var boss_music_on: bool = false
 
 
 func _ready() -> void:
@@ -105,10 +117,28 @@ func play(sound_name: String) -> void:
 func play_music(theme_index: int) -> void:
 	if theme_index < 0 or theme_index >= MUSIC.size():
 		return
-	if theme_index == music_index and music_player.playing:
+	if theme_index == music_index and music_player.playing and not boss_music_on:
 		return
+	boss_music_on = false
 	music_index = theme_index
 	var track: Dictionary = MUSIC[theme_index]
 	music_player.stream = load("res://Sounds/music/%s.wav" % track["file"])
 	music_player.volume_db = music_volume + track["volume"]
 	music_player.play()
+
+
+## Switches to the boss music (the theme music comes back with stop_boss_music).
+func play_boss_music() -> void:
+	boss_music_on = true
+	music_player.stream = load("res://Sounds/music/%s.wav" % BOSS_MUSIC["file"])
+	music_player.volume_db = music_volume + BOSS_MUSIC["volume"]
+	music_player.play()
+
+
+## Goes back to the music of the current tile theme.
+func stop_boss_music() -> void:
+	if not boss_music_on:
+		return
+	var theme := music_index
+	music_index = -1  # so play_music() starts it again
+	play_music(theme)

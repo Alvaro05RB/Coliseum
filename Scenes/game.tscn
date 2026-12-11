@@ -694,6 +694,25 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_bg"]
+bg_color = Color(0.06, 0.02, 0.08, 0.7)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.75, 0.45, 1, 0.8)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_boss_fill"]
+bg_color = Color(0.7, 0.25, 0.95, 0.9)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [node name="Game" type="Node2D" unique_id=555444195]
 
 [node name="Coliseum" parent="." instance=ExtResource("2_coliseum")]
@@ -923,6 +942,7 @@ script = ExtResource("5_run")
 score_label = NodePath("../HUD/ScoreLabel")
 time_label = NodePath("../HUD/TimeLabel")
 best_label = NodePath("../HUD/BestLabel")
+boss_banner = NodePath("../HUD/BossBanner")
 
 
 [node name="Buffs" type="VBoxContainer" parent="HUD"]
@@ -994,3 +1014,63 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_blood_fill")
 max_value = 10.0
 value = 10.0
 show_percentage = false
+
+[node name="BossPanel" type="Control" parent="HUD"]
+visible = false
+layout_mode = 3
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 6.0
+offset_right = 260.0
+offset_bottom = 46.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="HUD/BossPanel"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 20.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.9, 0.75, 1, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.02, 0.15, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+text = "THE OVERSEER"
+horizontal_alignment = 1
+
+[node name="Bar" type="ProgressBar" parent="HUD/BossPanel"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 22.0
+offset_bottom = 38.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_boss_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
+value = 100.0
+show_percentage = false
+
+[node name="BossBanner" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -140.0
+offset_right = 400.0
+offset_bottom = -80.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.4, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0.15, 0.02, 0.05, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+text = "!!  THE OVERSEER  !!"
+horizontal_alignment = 1
+vertical_alignment = 1

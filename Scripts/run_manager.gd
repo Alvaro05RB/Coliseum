@@ -6,6 +6,7 @@ extends Node
 ## - Spawners ask get_spawn_speed() and get_extra_enemies() to know how much
 ##   faster to summon and how many more enemies to allow as time passes.
 ## - The timer stops when the player dies.
+## - At "boss_time" it brings in the boss (The Overseer) once.
 
 @export_group("Difficulty")
 ## Spawning gets this much faster every minute (0.5 = +50% per minute).
@@ -15,6 +16,13 @@ extends Node
 ## Every this many seconds, each spawner can have one more enemy alive.
 @export var seconds_per_extra_enemy: float = 45.0
 @export var max_extra_enemies: int = 6
+
+@export_group("Boss")
+@export var boss_scene: PackedScene = preload("res://Scenes/boss_overseer.tscn")
+## Seconds into the run when the boss appears.
+@export var boss_time: float = 60.0
+## Big warning text in the middle of the screen when the boss comes.
+@export var boss_banner: Label
 
 @export_group("UI")
 @export var score_label: Label
@@ -37,6 +45,11 @@ var best_score: int = 0
 var best_time: float = 0.0
 var new_record: bool = false  # true once this run beats a high score
 
+# Boss
+var boss_spawned: bool = false
+## True while the boss is alive (spawners summon nothing meanwhile).
+var boss_active: bool = false
+
 
 func _ready() -> void:
 	add_to_group("run")
@@ -46,6 +59,8 @@ func _ready() -> void:
 		time_label = get_node_or_null("../HUD/TimeLabel") as Label
 	if best_label == null:
 		best_label = get_node_or_null("../HUD/BestLabel") as Label
+	if boss_banner == null:
+		boss_banner = get_node_or_null("../HUD/BossBanner") as Label
 	load_high_scores()
 	update_labels()
 
@@ -61,6 +76,54 @@ func _process(delta: float) -> void:
 		return
 	time_survived += delta
 	update_labels()
+
+	if not boss_spawned and time_survived >= boss_time:
+		spawn_boss()
+
+
+# ---------------------------------------------------------------------------
+# Boss
+# ---------------------------------------------------------------------------
+
+## Brings in the boss at the top of the arena, with a warning and its music.
+func spawn_boss() -> void:
+	boss_spawned = true
+	if boss_scene == null:
+		return
+	boss_active = true
+
+	var boss := boss_scene.instantiate() as Node2D
+	var coliseum := get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if coliseum != null:
+		var area := coliseum.get_inner_rect()
+		boss.position = Vector2(area.get_center().x, area.position.y + 100.0)
+	get_tree().current_scene.add_child(boss)
+
+	Audio.play("boss_warning")
+	Audio.play_boss_music()
+	show_boss_banner()
+
+
+## "THE OVERSEER" flashing in the middle of the screen for a few seconds.
+func show_boss_banner() -> void:
+	if boss_banner == null:
+		return
+	boss_banner.visible = true
+	boss_banner.modulate.a = 1.0
+	var tween := boss_banner.create_tween()
+	for i in 3:
+		tween.tween_property(boss_banner, "modulate:a", 0.25, 0.3)
+		tween.tween_property(boss_banner, "modulate:a", 1.0, 0.3)
+	tween.tween_interval(0.6)
+	tween.tween_property(boss_banner, "modulate:a", 0.0, 0.6)
+	tween.tween_callback(boss_banner.hide)
+
+
+## The boss calls this when it dies (through the "run" group).
+func boss_defeated(points: int, where: Vector2) -> void:
+	boss_active = false
+	add_score(points, where)
+	Audio.stop_boss_music()
 
 
 # ---------------------------------------------------------------------------

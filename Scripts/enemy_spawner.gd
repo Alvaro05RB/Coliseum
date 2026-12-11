@@ -84,7 +84,9 @@ func get_current_max_alive() -> int:
 
 ## True if another enemy can be summoned now.
 func has_room() -> bool:
-	return not enemy_scenes.is_empty() and active_enemies.size() < get_current_max_alive()
+	if enemy_scenes.is_empty() or is_boss_fight():
+		return false  # no new enemies until the boss is dead
+	return active_enemies.size() < get_current_max_alive()
 
 
 ## Plays the summon effect, waits, then the enemy appears (fading in).
@@ -200,3 +202,11 @@ func set_enemy_active(enemy: Node2D, active: bool) -> void:
 		enemy.process_mode = Node.PROCESS_MODE_INHERIT
 	else:
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## True while the boss is alive (the RunManager, in the "run" group, knows).
+func is_boss_fight() -> bool:
+	if not is_inside_tree():
+		return false
+	var run := get_tree().get_first_node_in_group("run")
+	return run != null and run.get("boss_active")
