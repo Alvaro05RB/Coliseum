@@ -9,7 +9,7 @@ extends Enemy
 @export_group("Ranged attack")
 @export var projectile_scene: PackedScene = preload("res://Scenes/card_projectile.tscn")
 @export var projectile_damage: int = 100
-@export var projectile_speed: float = 420.0
+@export var projectile_speed: float = 280.0
 ## He throws when the player is closer than this (pixels, horizontally).
 @export var attack_range: float = 450.0
 ## If the player is closer than this, he backs away.

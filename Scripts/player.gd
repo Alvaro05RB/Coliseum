@@ -41,6 +41,8 @@ var facing: int = 1  # 1 = right, -1 = left
 var is_attacking: bool = false
 var is_hurt: bool = false  # playing the hit animation
 var is_dead: bool = false
+## Goes up by 1 on every swing (enemies use it to react once per swing).
+var attack_count: int = 0
 
 
 func _ready() -> void:
@@ -137,6 +139,7 @@ func _on_animation_finished() -> void:
 
 func start_attack() -> void:
 	is_attacking = true
+	attack_count += 1
 	play_action("Attack")
 	sprite.frame = 0
 

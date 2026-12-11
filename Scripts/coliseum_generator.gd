@@ -699,6 +699,14 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
+## The open space inside the coliseum (without walls, ceiling and floor),
+## in world coordinates. Used to keep flying enemies inside.
+func get_inner_rect() -> Rect2:
+	var top_left := to_global(get_grid_offset() + Vector2(TILE_SIZE, TILE_SIZE))
+	var size := Vector2((width - 2) * TILE_SIZE, (height - 3) * TILE_SIZE)
+	return Rect2(top_left, size)
+
+
 ## World position of the bottom-centre of a cell (where feet go).
 func cell_to_world(cell: Vector2i) -> Vector2:
 	var local := Vector2(cell.x * TILE_SIZE + TILE_SIZE / 2.0, (cell.y + 1) * TILE_SIZE)

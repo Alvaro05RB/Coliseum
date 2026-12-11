@@ -39,6 +39,19 @@ const TILE_SIZE_PX := 64.0
 ## Seconds between path recalculations (finding a jump is a bit expensive).
 @export var replan_time: float = 0.4
 
+@export_group("Reactions")
+## How many hits in a row make him flinch. After that, hits still hurt but
+## don't interrupt him (so spamming attacks can't stunlock him forever).
+@export var max_flinches: int = 2
+## Seconds without flinching before he can be stunned again.
+@export var flinch_reset_time: float = 1.5
+## Chance (0 to 1) of jumping when the player swings close to him: over the
+## player to land behind him, or onto whatever is between them.
+## 0 = never (ranged enemies don't want to get close).
+@export var dodge_chance: float = 0.0
+## He only reacts to swings closer than this (pixels).
+@export var dodge_range: float = 200.0
+
 @export_group("Crowd")
 ## Enemies closer than this (pixels) on the same level push each other apart.
 @export var personal_space: float = 56.0
@@ -70,6 +83,11 @@ var up_plan: Array = []
 var replan_left: float = 0.0
 var player_cell := Vector2i(-1, -1)  # last cell where the player was standing
 
+# Reactions
+var flinch_count: int = 0       # hits in a row that made him flinch
+var flinch_reset_left: float = 0.0
+var last_swing_seen: int = 0    # player's attack_count he already reacted to
+
 
 func _ready() -> void:
 	add_to_group("enemies")  # so enemies can keep their distance from each other
@@ -89,6 +107,8 @@ func reset_enemy() -> void:
 	cooldown_left = 0.0
 	replan_left = 0.0
 	up_plan = []
+	flinch_count = 0
+	flinch_reset_left = 0.0
 	velocity = Vector2.ZERO
 	collision_layer = body_layer
 	sprite.modulate = Color.WHITE
@@ -102,13 +122,17 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	cooldown_left -= delta
 	replan_left -= delta
+	flinch_reset_left -= delta
+	if flinch_reset_left <= 0:
+		flinch_count = 0
 
 	if is_dead or is_attacking or is_hurt:
 		velocity.x = 0
 	elif is_on_floor():
 		has_air_target = false
 		velocity.x = 0
-		think()
+		if not try_dodge_player_attack():
+			think()
 	else:
 		steer_in_air()
 
@@ -177,6 +201,59 @@ func move_towards_player() -> void:
 		chase_down(my_cell)
 	else:
 		chase_same_level(my_cell)
+
+
+## Reaction to the player's sword: if the player swings close to him, he
+## may ("dodge_chance") jump instead of walking into the sword:
+##   1. over the player, landing behind him, or
+##   2. if something solid is between them, onto it, towards the player.
+## He decides once per swing. Returns true if he jumped.
+func try_dodge_player_attack() -> bool:
+	if dodge_chance <= 0 or not find_player() or coliseum == null:
+		return false
+	if not player.is_attacking or player.attack_count == last_swing_seen:
+		return false
+	last_swing_seen = player.attack_count  # don't roll again for this swing
+	if global_position.distance_to(player.get_feet_position()) > dodge_range:
+		return false
+	if randf() > dodge_chance:
+		return false
+
+	var my_cell := coliseum.get_standing_cell(global_position)
+	var landing := find_dodge_landing(my_cell)
+	if landing.x == -1:
+		return false
+	jump(coliseum.cell_to_world(landing).x, (my_cell.y - landing.y) * TILE_SIZE_PX)
+	return true
+
+
+## Picks where to jump when dodging, from every cell he can reach with one
+## move (the coliseum's get_moves: walks, falls and jumps with a clear path).
+## Returns (-1, -1) if there is no good spot.
+func find_dodge_landing(my_cell: Vector2i) -> Vector2i:
+	var target := coliseum.get_standing_cell(player.get_feet_position())
+	var my_side := signi(my_cell.x - target.x)
+	if my_side == 0:
+		my_side = -facing  # standing on the player: "my side" is behind me
+	var wall_between := not coliseum.has_line_of_sight(get_body_centre(), player.global_position)
+	var my_distance := absi(my_cell.x - target.x)
+
+	var best := Vector2i(-1, -1)
+	var best_score := 999
+	for move in coliseum.get_moves(my_cell):
+		var cell: Vector2i = move
+		var distance := absi(cell.x - target.x)
+		var score := 999
+		if signi(cell.x - target.x) == -my_side and distance >= 1 and distance <= 3:
+			# 1. Behind the player, close to him (best option)
+			score = distance + absi(cell.y - target.y)
+		elif wall_between and cell.y < my_cell.y and distance < my_distance:
+			# 2. Up onto the obstacle, closer to the player
+			score = 10 + distance
+		if score < best_score:
+			best_score = score
+			best = cell
+	return best
 
 
 ## Player is higher: walk to the takeoff cell, then jump to the landing cell.
@@ -444,13 +521,17 @@ func take_damage(amount: int) -> void:
 
 	if hp == 0:
 		die()
-	else:
+	elif flinch_count < max_flinches:
 		play_hit()
+	# else: he has flinched too many times in a row, so this hit doesn't
+	# interrupt him (he can finish his attack even if the player spams)
 
 
 ## Short flinch. It interrupts his attack (so the player can stop an attack
 ## by hitting first), and he waits a moment before attacking again.
 func play_hit() -> void:
+	flinch_count += 1
+	flinch_reset_left = flinch_reset_time
 	if is_attacking:
 		cooldown_left = attack_cooldown
 	is_attacking = false

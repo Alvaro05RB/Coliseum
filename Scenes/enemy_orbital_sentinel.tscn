@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://bje7njwu7fb5p"]
 
-[ext_resource type="Script" uid="uid://cmajle728aeeg" path="res://Scripts/enemy_orbital_sentinel.gd" id="1_script"]
+[ext_resource type="Script" path="res://Scripts/enemy_sentinel.gd" id="1_script"]
 [ext_resource type="Texture2D" uid="uid://cnka7o5e6g53r" path="res://Scenes/orbital_sentinel_sheet.png" id="2_sheet"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_attack_0"]
@@ -241,10 +241,22 @@ animations = [{
 "speed": 4.0
 }]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.08, 0.02, 0.03, 0.55)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5, 0.1, 0.1, 0.75)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.85, 0.15, 0.1, 0.8)
+
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 30.0
 
 [node name="EnemyOrbitalSentinel" type="CharacterBody2D" unique_id=1100243986]
+collision_mask = 0
 collision_layer = 4
 script = ExtResource("1_script")
 
@@ -261,3 +273,14 @@ shape = SubResource("CircleShape2D_body")
 
 [node name="Muzzle" type="Marker2D" parent="." unique_id=120870760]
 position = Vector2(24, 2)
+
+[node name="HPBar" type="ProgressBar" parent="."]
+offset_left = -30.0
+offset_top = -46.0
+offset_right = 30.0
+offset_bottom = -39.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+value = 100.0
+show_percentage = false

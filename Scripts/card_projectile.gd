@@ -1,19 +1,45 @@
 extends Area2D
-## Cards thrown by EnemyLuis.
-## For the first "homing_time" seconds they curve towards the player. The
-## turning is strongest at the start and fades out smoothly, then they fly
-## straight (so they can still be dodged).
-## They damage the player on contact, go through one-way platforms (they're
-## thin) but break on solid blocks (walls, floor, pillars).
+## Enemy projectile. Used by EnemyLuis (cards, homing) and the Orbital
+## Sentinel (plasma bolt, homing_time = 0 so it flies straight).
+##
+## Movement: for the first "homing_time" seconds it curves towards the player.
+## The turning is strongest at the start and fades out smoothly, then it flies
+## straight (so it can still be dodged).
+## It damages the player on contact, goes through one-way platforms (they're
+## thin) but breaks on solid blocks (walls, floor, pillars).
+##
+## Looks (all made with Godot nodes, set up in each projectile's scene):
+##   Glow   - soft halo behind it that pulses
+##   Trail  - Line2D that follows its path and fades out
+##   Sparks - particles it leaves behind
+##   Sprite - rocks back and forth ("wobble") and pulses
+## When it hits something it spawns a small impact effect.
 
-## Seconds the cards follow the player.
+@export_group("Homing")
+## Seconds it follows the player.
 @export var homing_time: float = 1.5
-## How fast they can turn at the start (radians per second).
-@export var turn_speed: float = 2.0
-## Seconds before they disappear.
+## How quickly it eases towards the player at the start (higher = sharper
+## turns, lower = wider, smoother curves).
+@export var turn_speed: float = 2.5
+## Seconds before it disappears.
 @export var lifetime: float = 5.0
 
+@export_group("Looks")
+## How far (radians) the sprite rocks back and forth. 0 = no wobble.
+@export var wobble_angle: float = 0.25
+@export var wobble_speed: float = 10.0
+## How much the glow grows and shrinks (0.2 = 20%).
+@export var pulse_amount: float = 0.15
+@export var pulse_speed: float = 12.0
+## How many points the trail keeps (longer = longer trail).
+@export var trail_length: int = 10
+## Effect spawned where it hits, and its colour.
+@export var impact_scene: PackedScene = preload("res://Scenes/projectile_impact.tscn")
+@export var impact_color: Color = Color(1, 0.4, 0.6)
+
 @onready var sprite: Sprite2D = $Sprite2D
+@onready var glow: Sprite2D = $Glow
+@onready var trail: Line2D = $Trail
 
 var direction := Vector2.RIGHT
 var speed: float = 400.0
@@ -21,6 +47,8 @@ var damage: int = 100
 var time_alive: float = 0.0
 var coliseum: Coliseum = null
 var player: Player = null
+var sprite_scale := Vector2.ONE
+var glow_scale := Vector2.ONE
 
 
 func _ready() -> void:
@@ -28,8 +56,20 @@ func _ready() -> void:
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 	player = get_tree().get_first_node_in_group("player") as Player
 
+	sprite_scale = sprite.scale
+	glow_scale = glow.scale
+	# The trail stays in the world (it doesn't move or turn with the
+	# projectile), so its points are simply world positions
+	trail.top_level = true
+	trail.global_transform = Transform2D.IDENTITY
+	trail.clear_points()
 
-## Called by the enemy right after creating the cards.
+	# Pop in: start tiny and grow quickly
+	scale = Vector2(0.3, 0.3)
+	create_tween().tween_property(self, "scale", Vector2.ONE, 0.12)
+
+
+## Called by the enemy right after creating the projectile.
 func launch(new_direction: Vector2, new_speed: float, new_damage: int) -> void:
 	direction = new_direction
 	speed = new_speed
@@ -43,27 +83,55 @@ func _physics_process(delta: float) -> void:
 	# Homing: turn the direction a little towards the player
 	if time_alive < homing_time and player != null and not player.is_dead:
 		var wanted_angle := (player.global_position - global_position).angle()
-		# Turning fades from 100% at launch to 0% at homing_time (no sudden stop)
-		var strength := 1.0 - time_alive / homing_time
-		var new_angle := rotate_toward(direction.angle(), wanted_angle, turn_speed * strength * delta)
+		# Turning fades smoothly from 100% at launch to 0% at homing_time
+		var strength := 1.0 - smoothstep(0.0, homing_time, time_alive)
+		# lerp_angle eases in: it turns a part of the remaining angle each frame,
+		# so big corrections are faster and small ones gentle (a smooth curve)
+		var new_angle := lerp_angle(direction.angle(), wanted_angle, turn_speed * strength * delta)
 		direction = Vector2.from_angle(new_angle)
 		update_rotation()
 
 	position += direction * speed * delta
 
 	if time_alive >= lifetime:
-		queue_free()
+		queue_free()  # just vanishes, no impact
 	elif coliseum != null and coliseum.is_solid_at(global_position):
-		queue_free()  # hit a wall, the floor or a pillar
+		explode()  # hit a wall, the floor or a pillar
+
+
+## Animations that are only for looks.
+func _process(_delta: float) -> void:
+	# Rock back and forth, and pulse
+	sprite.rotation = sin(time_alive * wobble_speed) * wobble_angle
+	var pulse := sin(time_alive * pulse_speed) * pulse_amount
+	glow.scale = glow_scale * (1.0 + pulse)
+	sprite.scale = sprite_scale * (1.0 + pulse * 0.3)
+
+	# Trail: add the current position at the front, remove the oldest one
+	trail.add_point(global_position, 0)
+	while trail.get_point_count() > trail_length:
+		trail.remove_point(trail.get_point_count() - 1)
 
 
 func update_rotation() -> void:
 	rotation = direction.angle()
-	sprite.flip_v = direction.x < 0  # keep the cards upright when flying left
+	sprite.flip_v = direction.x < 0  # keep the sprite upright when flying left
+
+
+## Shows the impact effect and removes the projectile.
+func explode() -> void:
+	if is_queued_for_deletion():
+		return  # already exploded this frame (e.g. hit the player and a wall)
+	if impact_scene != null:
+		var impact := impact_scene.instantiate() as Node2D
+		get_tree().current_scene.add_child(impact)
+		impact.global_position = global_position
+		impact.modulate = impact_color
+	queue_free()
 
 
 ## Only the player is in this Area2D's collision mask.
 func _on_body_entered(body: Node2D) -> void:
 	if body.has_method("take_damage"):
 		body.call("take_damage", damage)
-	queue_free()
+	explode()

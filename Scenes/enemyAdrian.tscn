@@ -301,6 +301,7 @@ animations = [{
 collision_layer = 4
 script = ExtResource("2_x1075")
 speed = 150.0
+dodge_chance = 0.5
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 texture_filter = 1
