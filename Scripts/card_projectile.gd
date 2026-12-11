@@ -24,6 +24,9 @@ extends Area2D
 @export var turn_speed: float = 2.5
 ## Seconds before it disappears.
 @export var lifetime: float = 5.0
+## How many targets it can hit before breaking (more than 1 = it pierces
+## through them). Each target is only hit once.
+@export var max_hits: int = 1
 
 @export_group("Looks")
 ## How far (radians) the sprite rocks back and forth. 0 = no wobble.
@@ -46,6 +49,7 @@ var direction := Vector2.RIGHT
 var speed: float = 400.0
 var damage: int = 100
 var time_alive: float = 0.0
+var hit_targets: Array = []  # who it already hit (each one only once)
 var coliseum: Coliseum = null
 # Homing target. Typed as Node2D (not Player) on purpose: the Player script
 # loads the player's bolt, which uses this script, so naming the Player class
@@ -126,19 +130,33 @@ func update_rotation() -> void:
 func explode() -> void:
 	if is_queued_for_deletion():
 		return  # already exploded this frame (e.g. hit the player and a wall)
-	if impact_scene != null:
-		var impact := impact_scene.instantiate() as Node2D
-		get_tree().current_scene.add_child(impact)
-		impact.global_position = global_position
-		impact.modulate = impact_color
+	show_impact(global_position)
 	queue_free()
 
 
+## Shows the impact effect at a spot without removing the projectile
+## (used when it pierces through a target).
+func show_impact(where: Vector2) -> void:
+	if impact_scene == null:
+		return
+	var impact := impact_scene.instantiate() as Node2D
+	get_tree().current_scene.add_child(impact)
+	impact.global_position = where
+	impact.modulate = impact_color
+
+
 ## The collision mask decides who can be hit: the player (enemy projectiles)
-## or enemies (the player's bolt). It only damages ONE target, then explodes.
+## or enemies (the player's bolt). It damages up to "max_hits" different
+## targets, then explodes.
 func _on_body_entered(body: Node2D) -> void:
-	if is_queued_for_deletion():
-		return  # already hit someone this frame
-	if body.has_method("take_damage"):
-		body.call("take_damage", damage)
-	explode()
+	if is_queued_for_deletion() or hit_targets.has(body):
+		return  # already broken, or already hit this one
+	if not body.has_method("take_damage"):
+		return
+	hit_targets.append(body)
+	body.call("take_damage", damage)
+
+	if hit_targets.size() >= max_hits:
+		explode()  # that was the last target it could hit
+	else:
+		show_impact(global_position)  # keeps flying through

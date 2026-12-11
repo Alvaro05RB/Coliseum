@@ -19,11 +19,23 @@ extends Node
 @export_group("UI")
 @export var score_label: Label
 @export var time_label: Label
+## Smaller, lighter line with the high scores ("BEST 4200 · 03:12.5").
+@export var best_label: Label
+
+@export_group("High score")
+## File where the high scores are saved (user:// is a folder Godot gives
+## each game to save its data).
+@export var save_path: String = "user://highscore.cfg"
 
 var score: int = 0
 var time_survived: float = 0.0
 var running: bool = true
 var player: Node = null
+
+# High scores (loaded from the save file)
+var best_score: int = 0
+var best_time: float = 0.0
+var new_record: bool = false  # true once this run beats a high score
 
 
 func _ready() -> void:
@@ -32,6 +44,9 @@ func _ready() -> void:
 		score_label = get_node_or_null("../HUD/ScoreLabel") as Label
 	if time_label == null:
 		time_label = get_node_or_null("../HUD/TimeLabel") as Label
+	if best_label == null:
+		best_label = get_node_or_null("../HUD/BestLabel") as Label
+	load_high_scores()
 	update_labels()
 
 
@@ -42,6 +57,7 @@ func _process(delta: float) -> void:
 		player = get_tree().get_first_node_in_group("player")
 	if player != null and player.get("is_dead"):
 		running = false  # the run is over: stop the timer
+		save_high_scores()
 		return
 	time_survived += delta
 	update_labels()
@@ -107,6 +123,51 @@ func update_labels() -> void:
 		score_label.text = "SCORE  %d" % score
 	if time_label != null:
 		time_label.text = format_time(time_survived)
+	update_best_label()
+
+
+## "BEST 4200 · 03:12.5". If this run is beating a record, the record shown
+## is this run's (it updates live) and the line flashes gold once.
+func update_best_label() -> void:
+	if best_label == null:
+		return
+	var shown_score := maxi(best_score, score)
+	var shown_time := maxf(best_time, time_survived)
+	best_label.text = "BEST  %d  ·  %s" % [shown_score, format_time(shown_time)]
+
+	var beating := score > best_score or time_survived > best_time
+	if beating and not new_record:
+		new_record = true
+		best_label.modulate = Color(1.0, 0.85, 0.4, 1.0)  # gold for a moment
+		best_label.create_tween().tween_property(best_label, "modulate", Color(1, 1, 1, 0.55), 1.5)
+
+
+# ---------------------------------------------------------------------------
+# High scores (saved in a small file with ConfigFile)
+# ---------------------------------------------------------------------------
+
+func load_high_scores() -> void:
+	var file := ConfigFile.new()
+	if file.load(save_path) == OK:  # if there is no file yet, keep the zeros
+		best_score = file.get_value("high_score", "score", 0)
+		best_time = file.get_value("high_score", "time", 0.0)
+
+
+## Saves the records this run beat. Each one is checked on its own: a run can
+## beat the best time without beating the best score (or the other way round).
+func save_high_scores() -> void:
+	best_score = maxi(best_score, score)
+	best_time = maxf(best_time, time_survived)
+	var file := ConfigFile.new()
+	file.set_value("high_score", "score", best_score)
+	file.set_value("high_score", "time", best_time)
+	file.save(save_path)
+
+
+## Also save if the game is closed (or the scene reloaded) in the middle of a run.
+func _exit_tree() -> void:
+	if running:
+		save_high_scores()
 
 
 ## 125.4 seconds -> "02:05.4"

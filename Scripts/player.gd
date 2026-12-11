@@ -14,6 +14,10 @@ extends CharacterBody2D
 ## doing exactly what he did then. Pressing C teleports him to the shadow,
 ## gives back all the HP he lost since then and switches his form.
 ##
+## POWER-UPS (picked up from the map): Magic shield (blocks 2 hits), First
+## aid (+25% HP), Piercing shots (Ranged, 10 s) and Blood hunt (Melee, 10 s:
+## +50% attack speed and heals 75% of the damage done).
+##
 ## The jump is tuned to match the coliseum generator
 ## (max_jump_height = 3 tiles, max_jump_distance = 4 tiles).
 
@@ -73,7 +77,8 @@ extends CharacterBody2D
 ## Set in game.tscn (not preloaded here: the bolt's script refers to the
 ## player, and preloading it from this script would make them load each other).
 @export var ranged_projectile_scene: PackedScene
-## Damage of each bolt. A bolt is destroyed after hitting ONE enemy.
+## Damage of each bolt to each enemy. A bolt goes through the first 2
+## enemies it touches and breaks on the 2nd ("max_hits" in player_bolt.tscn).
 @export var ranged_damage: int = 50
 @export var ranged_projectile_speed: float = 750.0
 ## Frame of "Ranged_Attack" where the gun fires (the muzzle flash).
@@ -100,11 +105,24 @@ extends CharacterBody2D
 ## Flash effect used where he leaves and where he arrives.
 @export var flash_scene: PackedScene = preload("res://Scenes/projectile_impact.tscn")
 
+@export_group("Power-ups")
+## Magic shield: how many hits it blocks.
+@export var shield_max_hits: int = 2
+## After the shield blocks a hit he can't be hurt for this long, so the next
+## stack isn't lost to the same attack (like the 2 slashes of an Adrian).
+@export var shield_grace_time: float = 0.6
+## First aid: part of max HP it heals (0.25 = 25%). Never above max HP.
+@export var first_aid_heal: float = 0.25
+## Seconds that Piercing shots and Blood hunt last.
+@export var buff_duration: float = 10.0
+## Blood hunt: part of the melee damage done that comes back as HP.
+@export var blood_hunt_heal: float = 0.75
+## Blood hunt: Melee attacks play this many times faster (1.5 = +50%).
+@export var blood_hunt_attack_speed: float = 1.5
+@export var blood_hunt_color: Color = Color(1.0, 0.25, 0.3, 0.6)
+
 @export_group("UI")
 @export var hp_bar: ProgressBar
-## Bar behind the HP bar showing the HP a rewind would give back.
-@export var recover_bar: ProgressBar
-@export var rewind_label: Label
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var sword_hitbox: Area2D = $SwordHitbox
@@ -112,6 +130,7 @@ extends CharacterBody2D
 @onready var dash_particles: CPUParticles2D = $DashParticles
 @onready var sword_aura: Node2D = $SwordAura
 @onready var slash_arc: Line2D = $SlashArc
+@onready var shield_bubble: Sprite2D = $ShieldBubble
 
 var hp: int = 0
 var facing: int = 1  # 1 = right, -1 = left
@@ -132,6 +151,18 @@ var grace_time_left: float = 0.0  # invulnerable time left (dash or rewind)
 var dash_hit_list: Array = []  # enemies already hurt by this dash
 var slash_time_left: float = 0.0  # while > 0 the aura rides along the slash
 
+# Power-ups
+var shield_hits: int = 0            # hits the Magic shield can still block
+var shield_grace_left: float = 0.0   # can't be hurt right after a block
+var piercing_time_left: float = 0.0  # Piercing shots buff
+var blood_hunt_time_left: float = 0.0  # Blood hunt buff
+var shield_bar: ProgressBar = null
+var piercing_bar: ProgressBar = null
+var blood_hunt_bar: ProgressBar = null
+var aura_glow_color := Color.WHITE  # the sword aura's own colour (saved at start)
+var aura_sparkle_colors: Gradient = null
+var blood_sparkle_colors: Gradient = null
+
 # Rewind
 ## Snapshots of the last "rewind_time" seconds, oldest first. Each one is a
 ## Dictionary: time, position, sprite_position, animation, frame, flip, hp.
@@ -144,14 +175,14 @@ func _ready() -> void:
 	add_to_group("player")  # so enemies can find him
 	if hp_bar == null:
 		hp_bar = get_node_or_null("../HUD/HPBar") as ProgressBar
-	if recover_bar == null:
-		recover_bar = get_node_or_null("../HUD/HPRecoverBar") as ProgressBar
-	if rewind_label == null:
-		rewind_label = get_node_or_null("../HUD/RewindLabel") as Label
 	if rewind_shadow == null:
 		rewind_shadow = get_node_or_null("../RewindShadow") as AnimatedSprite2D
 	if rewind_tether == null:
 		rewind_tether = get_node_or_null("../RewindTether") as Line2D
+	shield_bar = get_node_or_null("../HUD/Buffs/ShieldRow/Bar") as ProgressBar
+	piercing_bar = get_node_or_null("../HUD/Buffs/PiercingRow/Bar") as ProgressBar
+	blood_hunt_bar = get_node_or_null("../HUD/Buffs/BloodHuntRow/Bar") as ProgressBar
+	prepare_aura_colors()
 	hp = max_hp
 	update_hp_bar()
 
@@ -172,6 +203,7 @@ func _physics_process(delta: float) -> void:
 	# Rewind: remember this moment, move the shadow, maybe go back in time
 	update_rewind(delta)
 	update_sword_aura(delta)
+	update_power_ups(delta)
 
 	# Dash
 	dash_cooldown_left -= delta
@@ -334,7 +366,10 @@ func damage_dashed_enemies() -> void:
 		if dash_hit_list.has(body) or not body.has_method("take_damage"):
 			continue
 		dash_hit_list.append(body)
+		if body.get("is_dead"):
+			continue
 		body.call("take_damage", dash_damage)
+		blood_hunt_lifesteal(dash_damage)  # the Melee dash is melee damage too
 		spawn_hit_flash(body.global_position + Vector2(0, -40), dash_damage_color)
 
 
@@ -396,6 +431,8 @@ func shoot_bolt() -> void:
 	get_parent().add_child(bolt)
 	bolt.global_position = global_position + Vector2(muzzle_offset.x * facing, muzzle_offset.y)
 	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, ranged_damage)
+	if piercing_time_left > 0:
+		bolt.set("max_hits", 999)  # Piercing shots: goes through every enemy
 
 
 # ---------------------------------------------------------------------------
@@ -463,9 +500,10 @@ func hit_enemies() -> void:
 	for body in sword_hitbox.get_overlapping_bodies():
 		if body == self:
 			continue
-		# Any enemy with a take_damage(amount) function gets hit
-		if body.has_method("take_damage"):
+		# Any living enemy with a take_damage(amount) function gets hit
+		if body.has_method("take_damage") and not body.get("is_dead"):
 			body.call("take_damage", attack_damage)
+			blood_hunt_lifesteal(attack_damage)
 
 
 # ---------------------------------------------------------------------------
@@ -477,6 +515,11 @@ func take_damage(amount: int) -> void:
 		return
 	if is_invulnerable():
 		return  # dashed through the attack (or just finished dashing)
+	if shield_grace_left > 0:
+		return  # the shield just blocked a hit: forgiveness
+	if shield_hits > 0:
+		block_with_shield()
+		return
 	hp = maxi(hp - amount, 0)
 	update_hp_bar()
 
@@ -529,14 +572,6 @@ func update_hp_bar() -> void:
 	hp_bar.max_value = max_hp
 	hp_bar.value = hp
 
-	# The lighter bar behind shows the HP a rewind would give back
-	# (only while the rewind is ready)
-	if recover_bar != null:
-		recover_bar.max_value = max_hp
-		recover_bar.value = hp
-		if can_rewind():
-			recover_bar.value = maxi(hp, get_rewind_snapshot()["hp"])
-
 
 # ---------------------------------------------------------------------------
 # Rewind
@@ -549,7 +584,6 @@ func update_rewind(delta: float) -> void:
 	record_snapshot(delta)
 	update_shadow()
 	update_hp_bar()
-	update_rewind_label()
 
 	if Input.is_action_just_pressed("rewind") and can_rewind():
 		rewind()
@@ -633,18 +667,6 @@ func update_tether(rewind_ready: bool) -> void:
 		dot.global_position = to.lerp(from, progress)
 
 
-func update_rewind_label() -> void:
-	if rewind_label == null:
-		return
-	var other_form := "RANGED" if form == "Melee" else "MELEE"
-	if can_rewind():
-		rewind_label.text = "[C] REWIND  >  " + other_form
-		rewind_label.modulate.a = 1.0
-	else:
-		rewind_label.text = "[C] REWIND  %.1fs" % maxf(rewind_cooldown_left, 0.0)
-		rewind_label.modulate.a = 0.5
-
-
 ## Teleports back to the shadow, gives back the HP lost since then and
 ## switches between Melee and Ranged.
 func rewind() -> void:
@@ -683,6 +705,103 @@ func rewind() -> void:
 	rewind_cooldown_left = rewind_cooldown
 	clear_rewind_history()  # the shadow starts again from here
 	update_hp_bar()
+
+
+# ---------------------------------------------------------------------------
+# Power-ups (picked up from the map, see power_up.gd)
+# ---------------------------------------------------------------------------
+
+## Called by a power-up when the player touches it.
+## There is no cooldown: picking another one just refills it.
+func apply_power_up(kind: String) -> void:
+	match kind:
+		"shield":
+			shield_hits = shield_max_hits
+		"first_aid":
+			heal(int(max_hp * first_aid_heal))  # heal() never goes above max HP
+			spawn_hit_flash(sprite.global_position, Color(0.4, 1.0, 0.5, 0.8))
+		"piercing":
+			piercing_time_left = buff_duration
+		"blood_hunt":
+			blood_hunt_time_left = buff_duration
+
+
+## Called every frame: counts the buffs down and updates their looks.
+func update_power_ups(delta: float) -> void:
+	shield_grace_left -= delta
+	piercing_time_left = maxf(piercing_time_left - delta, 0.0)
+	blood_hunt_time_left = maxf(blood_hunt_time_left - delta, 0.0)
+
+	# Shield bubble: strong with 2 hits, weaker with 1, flickers after a block
+	shield_bubble.visible = shield_hits > 0
+	if shield_hits > 0:
+		var strength := 0.9 if shield_hits >= shield_max_hits else 0.45
+		shield_bubble.modulate.a = strength + sin(clock * 5.0) * 0.1
+		if shield_grace_left > 0 and int(clock * 20.0) % 2 == 0:
+			shield_bubble.modulate.a *= 0.3
+
+	# Blood hunt: faster Melee attacks (the attack animation plays faster, and
+	# the damage happens on one of its frames, so the hits come faster too)
+	if blood_hunt_time_left > 0 and form == "Melee" and is_playing_action("Attack"):
+		sprite.speed_scale = blood_hunt_attack_speed
+	else:
+		sprite.speed_scale = 1.0
+
+	# Blood hunt turns the sword aura red
+	var glow := sword_aura.get_node("Glow") as Sprite2D
+	var sparkles := sword_aura.get_node("Sparkles") as CPUParticles2D
+	if blood_hunt_time_left > 0:
+		glow.modulate = blood_hunt_color
+		sparkles.color_ramp = blood_sparkle_colors
+	else:
+		glow.modulate = aura_glow_color
+		sparkles.color_ramp = aura_sparkle_colors
+
+	update_buff_hud()
+
+
+## The Magic shield takes the hit instead of the player.
+func block_with_shield() -> void:
+	shield_hits -= 1
+	shield_grace_left = shield_grace_time  # forgiveness for the next hit
+	spawn_hit_flash(sprite.global_position, Color(0.4, 0.7, 1.0, 0.9))
+	# The bubble "pops" a little
+	shield_bubble.scale = Vector2(1.45, 1.55)
+	create_tween().tween_property(shield_bubble, "scale", Vector2(1.15, 1.25), 0.2)
+
+
+## Blood hunt: heals part of the melee damage he just did.
+func blood_hunt_lifesteal(damage_done: int) -> void:
+	if blood_hunt_time_left > 0:
+		heal(int(damage_done * blood_hunt_heal))
+
+
+## Saves the sword aura's colours, and makes the red ones for Blood hunt.
+func prepare_aura_colors() -> void:
+	aura_glow_color = (sword_aura.get_node("Glow") as Sprite2D).modulate
+	aura_sparkle_colors = (sword_aura.get_node("Sparkles") as CPUParticles2D).color_ramp
+	blood_sparkle_colors = Gradient.new()
+	blood_sparkle_colors.colors = PackedColorArray([Color(1, 0.85, 0.85, 1), Color(1, 0.1, 0.15, 0)])
+
+
+## Rows under the HP bar: an icon and a bar for each active power-up.
+## The shield bar shows the hits left; the others, the time left.
+## A row is dimmed when the current form can't use it
+## (Piercing = Ranged, Blood hunt = Melee).
+func update_buff_hud() -> void:
+	update_buff_bar(shield_bar, shield_hits, shield_max_hits, true)
+	update_buff_bar(piercing_bar, piercing_time_left, buff_duration, form == "Ranged")
+	update_buff_bar(blood_hunt_bar, blood_hunt_time_left, buff_duration, form == "Melee")
+
+
+func update_buff_bar(bar: ProgressBar, value: float, max_value: float, useful: bool) -> void:
+	if bar == null:
+		return
+	var row := bar.get_parent() as Control  # the icon + bar row
+	row.visible = value > 0
+	row.modulate.a = 1.0 if useful else 0.4
+	bar.max_value = max_value
+	bar.value = value
 
 
 ## Deals rewind_damage to every enemy closer than rewind_radius to "centre"

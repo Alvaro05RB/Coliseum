@@ -65,6 +65,13 @@ const AIR_SPAWNER_TILE := Vector2i(3, 1)
 ## How many spawners move each time.
 @export var spawners_to_move: int = 2
 
+@export_group("Power-ups")
+@export var power_up_scene: PackedScene = preload("res://Scenes/power_up.tscn")
+## Every this many seconds a random power-up appears on a floor or platform.
+@export var power_up_interval: float = 12.0
+## Never more than this many power-ups on the map at the same time.
+@export var max_power_ups: int = 3
+
 @export_group("Testing")
 @export var max_attempts: int = 10
 @export var show_debug: bool = true
@@ -78,6 +85,7 @@ const AIR_SPAWNER_TILE := Vector2i(3, 1)
 @onready var background: TileMapLayer = $Background
 @onready var ground: TileMapLayer = $Ground
 @onready var spawners: Node2D = $Spawners
+@onready var power_ups: Node2D = $PowerUps
 
 var rng := RandomNumberGenerator.new()
 var grid: Array = []
@@ -99,6 +107,8 @@ var relocate_time_left: float = 0.0
 var nav_moves: Dictionary = {}     # cell -> cells reachable with one move
 var nav_incoming: Dictionary = {}  # cell -> cells that reach it with one move
 var nav_fields: Dictionary = {}    # goal cell -> distance field
+
+var power_up_time_left: float = 0.0
 
 
 func _ready() -> void:
@@ -151,6 +161,7 @@ func generate(new_seed: int, verbose: bool = true) -> bool:
 	paint_tiles()
 	create_spawners()
 	relocate_time_left = relocate_interval
+	clear_power_ups()
 	place_player()
 	queue_redraw()
 
@@ -566,11 +577,56 @@ func add_spawner(scene: PackedScene, cell: Vector2i, on_floor: bool) -> Node2D:
 # ---------------------------------------------------------------------------
 
 ## Every "relocate_interval" seconds, a few spawners move to a new place.
+## Also, every "power_up_interval" seconds a power-up appears.
 func _process(delta: float) -> void:
 	relocate_time_left -= delta
 	if relocate_time_left <= 0:
 		relocate_time_left = relocate_interval
 		relocate_spawners()
+
+	power_up_time_left -= delta
+	if power_up_time_left <= 0:
+		power_up_time_left = power_up_interval
+		spawn_power_up()
+
+
+# ---------------------------------------------------------------------------
+# Power-ups
+# ---------------------------------------------------------------------------
+
+## Puts a random power-up on a random floor or platform spot the player can
+## reach (not on a spawner, not where another power-up already is).
+func spawn_power_up() -> void:
+	if power_up_scene == null or power_ups.get_child_count() >= max_power_ups:
+		return
+
+	# Spots already taken by other power-ups
+	var taken: Array = []
+	for other in power_ups.get_children():
+		taken.append(world_to_cell(other.global_position + Vector2(0, 36)))
+
+	var candidates: Array = []
+	for cell in reachable:
+		if ground_spawner_cells.has(cell) or taken.has(cell):
+			continue
+		candidates.append(cell)
+	if candidates.is_empty():
+		return
+
+	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var kinds := ["shield", "first_aid", "piercing", "blood_hunt"]
+	var power_up := power_up_scene.instantiate() as Node2D
+	power_up.set("kind", kinds[rng.randi_range(0, kinds.size() - 1)])
+	power_ups.add_child(power_up)
+	# Floating a bit above the floor of that cell
+	power_up.global_position = cell_to_world(cell) - Vector2(0, 36)
+
+
+## Removes every power-up (for a new map).
+func clear_power_ups() -> void:
+	for power_up in power_ups.get_children():
+		power_up.queue_free()
+	power_up_time_left = power_up_interval
 
 
 ## Retires "spawners_to_move" random spawners and creates new ones of the

@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://Scripts/player.gd" id="3_player"]
 [ext_resource type="PackedScene" path="res://Scenes/player_bolt.tscn" id="4_bolt"]
 [ext_resource type="Script" path="res://Scripts/run_manager.gd" id="5_run"]
+[ext_resource type="Texture2D" path="res://Sprites/power_ups.png" id="6_icons"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -586,15 +587,6 @@ height = 104.0
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_sword"]
 size = Vector2(140, 120)
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_recover_fill"]
-bg_color = Color(0.85, 0.65, 1, 0.45)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
 bg_color = Color(0.07, 0.03, 0.1, 0.55)
 border_width_left = 2
@@ -649,6 +641,58 @@ point_count = 3
 
 [sub_resource type="Gradient" id="Gradient_slash"]
 colors = PackedColorArray(0.95, 1, 1, 1, 0.3, 0.65, 1, 0.7)
+
+[sub_resource type="Gradient" id="Gradient_shield"]
+offsets = PackedFloat32Array(0, 0.62, 0.8, 0.9, 1)
+colors = PackedColorArray(1, 1, 1, 0.08, 1, 1, 1, 0.18, 1, 1, 1, 0.9, 1, 1, 1, 0.5, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_shield"]
+gradient = SubResource("Gradient_shield")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buff_bg"]
+bg_color = Color(0.05, 0.03, 0.1, 0.6)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_piercing_fill"]
+bg_color = Color(0.25, 0.8, 1, 0.8)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blood_fill"]
+bg_color = Color(0.85, 0.12, 0.18, 0.8)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_shield"]
+atlas = ExtResource("6_icons")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_piercing"]
+atlas = ExtResource("6_icons")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_blood"]
+atlas = ExtResource("6_icons")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shield_fill"]
+bg_color = Color(0.3, 0.6, 1, 0.85)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="Game" type="Node2D" unique_id=555444195]
 
@@ -711,8 +755,6 @@ collision_layer = 2
 position = Vector2(0, -64)
 script = ExtResource("3_player")
 hp_bar = NodePath("../HUD/HPBar")
-recover_bar = NodePath("../HUD/HPRecoverBar")
-rewind_label = NodePath("../HUD/RewindLabel")
 rewind_shadow = NodePath("../RewindShadow")
 rewind_tether = NodePath("../RewindTether")
 ranged_projectile_scene = ExtResource("4_bolt")
@@ -797,6 +839,14 @@ gradient = SubResource("Gradient_slash")
 begin_cap_mode = 2
 end_cap_mode = 2
 
+[node name="ShieldBubble" type="Sprite2D" parent="Player"]
+visible = false
+modulate = Color(0.4, 0.7, 1, 0.9)
+material = SubResource("CanvasItemMaterial_add")
+position = Vector2(0, 4)
+scale = Vector2(1.15, 1.25)
+texture = SubResource("GradientTexture2D_shield")
+
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="HPLabel" type="Label" parent="HUD"]
@@ -808,34 +858,15 @@ theme_override_colors/font_color = Color(0.6, 0.4, 0.8, 0.85)
 theme_override_font_sizes/font_size = 18
 text = "HP"
 
-[node name="HPRecoverBar" type="ProgressBar" parent="HUD"]
-offset_left = 56.0
-offset_top = 16.0
-offset_right = 336.0
-offset_bottom = 38.0
-theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
-theme_override_styles/fill = SubResource("StyleBoxFlat_recover_fill")
-value = 100.0
-show_percentage = false
-
 [node name="HPBar" type="ProgressBar" parent="HUD"]
 offset_left = 56.0
 offset_top = 16.0
 offset_right = 336.0
 offset_bottom = 38.0
-theme_override_styles/background = SubResource("StyleBoxEmpty_none")
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
 theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
 value = 100.0
 show_percentage = false
-
-[node name="RewindLabel" type="Label" parent="HUD"]
-offset_left = 56.0
-offset_top = 42.0
-offset_right = 336.0
-offset_bottom = 64.0
-theme_override_colors/font_color = Color(0.75, 0.55, 1, 0.9)
-theme_override_font_sizes/font_size = 14
-text = "[C] REWIND"
 
 [node name="ScoreLabel" type="Label" parent="HUD"]
 anchors_preset = 1
@@ -870,7 +901,96 @@ theme_override_font_sizes/font_size = 20
 text = "00:00.0"
 horizontal_alignment = 2
 
+[node name="BestLabel" type="Label" parent="HUD"]
+modulate = Color(1, 1, 1, 0.55)
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 70.0
+offset_right = -20.0
+offset_bottom = 90.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.92, 0.88, 1, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.05, 0.15, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 14
+text = "BEST  0  ·  00:00.0"
+horizontal_alignment = 2
+
 [node name="RunManager" type="Node" parent="."]
 script = ExtResource("5_run")
 score_label = NodePath("../HUD/ScoreLabel")
 time_label = NodePath("../HUD/TimeLabel")
+best_label = NodePath("../HUD/BestLabel")
+
+
+[node name="Buffs" type="VBoxContainer" parent="HUD"]
+offset_left = 56.0
+offset_top = 44.0
+offset_right = 230.0
+offset_bottom = 110.0
+theme_override_constants/separation = 4
+
+[node name="ShieldRow" type="HBoxContainer" parent="HUD/Buffs"]
+visible = false
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/ShieldRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(18, 18)
+texture = SubResource("AtlasTexture_icon_shield")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/ShieldRow"]
+custom_minimum_size = Vector2(150, 10)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_shield_fill")
+max_value = 2.0
+value = 2.0
+show_percentage = false
+
+[node name="PiercingRow" type="HBoxContainer" parent="HUD/Buffs"]
+visible = false
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/PiercingRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(18, 18)
+texture = SubResource("AtlasTexture_icon_piercing")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/PiercingRow"]
+custom_minimum_size = Vector2(150, 10)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_piercing_fill")
+max_value = 10.0
+value = 10.0
+show_percentage = false
+
+[node name="BloodHuntRow" type="HBoxContainer" parent="HUD/Buffs"]
+visible = false
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/BloodHuntRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(18, 18)
+texture = SubResource("AtlasTexture_icon_blood")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/BloodHuntRow"]
+custom_minimum_size = Vector2(150, 10)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_blood_fill")
+max_value = 10.0
+value = 10.0
+show_percentage = false

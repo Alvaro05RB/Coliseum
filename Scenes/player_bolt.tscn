@@ -48,6 +48,7 @@ monitorable = false
 script = ExtResource("1_script")
 homing_time = 0.0
 lifetime = 1.4
+max_hits = 2
 wobble_angle = 0.0
 pulse_amount = 0.2
 pulse_speed = 26.0
