@@ -1,0 +1,743 @@
+class_name Coliseum
+extends Node2D
+## Procedural futuristic coliseum.
+##
+## How it works:
+##   1. A "logic grid" (grid[y][x]) is filled using a seeded random generator.
+##   2. The grid is validated: closed limits, no obstructed platforms and
+##      every surface reachable from the spawn point.
+##   3. The grid is painted on the TileMapLayers.
+## The same seed always gives the same coliseum.
+##
+## Keys while running:  R = random seed,  N = next seed,  F3 = toggle debug view.
+
+# Values stored in the logic grid
+const EMPTY := 0
+const SOLID := 1
+const PLATFORM := 2
+
+# Tileset info (see Tilesets/coliseum_tileset.tres)
+const TILE_SIZE := 64
+const SOURCE_ID := 0
+const WALL_TILE := Vector2i(0, 0)
+const FLOOR_TILE := Vector2i(1, 0)
+const PLATFORM_TILE := Vector2i(2, 0)
+const PILLAR_TILE := Vector2i(3, 0)
+const BACKGROUND_TILE := Vector2i(0, 1)
+const BACKGROUND_LIGHT_TILE := Vector2i(1, 1)
+const GROUND_SPAWNER_TILE := Vector2i(2, 1)
+const AIR_SPAWNER_TILE := Vector2i(3, 1)
+
+@export_group("Seed")
+## Seed of the coliseum. 0 = pick a random one (it is printed in the Output).
+@export var map_seed: int = 0
+## If greater than 0, tests seeds 1..N on start and prints the results.
+@export var batch_test_count: int = 0
+
+@export_group("Arena size (tiles)")
+@export var width: int = 40
+@export var height: int = 22
+
+@export_group("Player abilities (tiles)")
+@export var max_jump_height: int = 3
+@export var max_jump_distance: int = 4
+@export var player_height_tiles: int = 2
+
+@export_group("Layout")
+@export var platform_tiers: int = 4
+@export var min_platforms_per_tier: int = 1
+@export var max_platforms_per_tier: int = 3
+@export var min_platform_length: int = 3
+@export var max_platform_length: int = 6
+@export var pillar_count: int = 2
+## Builds the left half and mirrors it, like a real coliseum.
+@export var symmetric: bool = true
+
+@export_group("Spawners")
+@export var ground_spawner_scene: PackedScene = preload("res://Scenes/ground_spawner.tscn")
+@export var air_spawner_scene: PackedScene = preload("res://Scenes/air_spawner.tscn")
+@export var ground_spawner_count: int = 4
+@export var air_spawner_count: int = 2
+## Spawners are never closer than this (in tiles) to the player spawn.
+@export var spawner_min_distance_to_player: int = 6
+
+@export_group("Testing")
+@export var max_attempts: int = 10
+@export var show_debug: bool = true
+
+@export_group("Player")
+## Player to move to the spawn point after generating.
+@export var player: Node2D
+## Distance in pixels from the player's origin to its feet.
+@export var player_feet_offset: float = 64.0
+
+@onready var background: TileMapLayer = $Background
+@onready var ground: TileMapLayer = $Ground
+@onready var spawners: Node2D = $Spawners
+
+var rng := RandomNumberGenerator.new()
+var grid: Array = []
+var current_seed: int = 0
+
+# Results of the last validation
+var reachable: Dictionary = {}  # Vector2i -> true
+var problem_cells: Array = []   # Vector2i cells that failed
+var errors: Array = []          # error messages
+var last_attempts: int = 0
+var last_used_fallback: bool = false
+
+# Cells where spawners go
+var ground_spawner_cells: Array = []
+var air_spawner_cells: Array = []
+
+
+func _ready() -> void:
+	add_to_group("coliseum")  # so enemies can find it
+	if batch_test_count > 0:
+		run_batch_test(batch_test_count)
+
+	var start_seed := map_seed
+	if start_seed == 0:
+		start_seed = randi_range(1, 999999)
+	generate(start_seed)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_R:
+			generate(randi_range(1, 999999))
+		elif event.keycode == KEY_N:
+			generate(current_seed + 1)
+		elif event.keycode == KEY_F3:
+			show_debug = not show_debug
+			queue_redraw()
+
+
+# ---------------------------------------------------------------------------
+# Main function
+# ---------------------------------------------------------------------------
+
+## Builds, validates and paints a coliseum. Returns true if it is valid.
+func generate(new_seed: int, verbose: bool = true) -> bool:
+	current_seed = new_seed
+	rng.seed = new_seed
+
+	var ok := false
+	last_attempts = 0
+	last_used_fallback = false
+	while last_attempts < max_attempts and not ok:
+		last_attempts += 1
+		build_layout()
+		ok = validate()
+
+	# Last resort: remove whatever is broken
+	if not ok:
+		last_used_fallback = true
+		repair_layout()
+		ok = validate()
+
+	choose_spawner_cells()
+	paint_tiles()
+	create_spawners()
+	place_player()
+	queue_redraw()
+
+	if verbose:
+		print_report(ok)
+	return ok
+
+
+func print_report(ok: bool) -> void:
+	var text := "Coliseum seed %d: " % current_seed
+	if ok:
+		text += "validation OK"
+	else:
+		text += "validation FAILED"
+	text += " (attempts: %d" % last_attempts
+	if last_used_fallback:
+		text += ", repaired"
+	text += ")"
+	print(text)
+	for i in mini(errors.size(), 10):
+		print("    ", errors[i])
+
+
+# ---------------------------------------------------------------------------
+# Building the layout
+# ---------------------------------------------------------------------------
+
+func build_layout() -> void:
+	grid = []
+	for y in height:
+		var row := []
+		for x in width:
+			row.append(EMPTY)
+		grid.append(row)
+
+	fill_borders()
+	place_pillars()
+	place_platforms()
+
+
+## Walls, ceiling and a floor 2 tiles thick. They are always there.
+func fill_borders() -> void:
+	for x in width:
+		grid[0][x] = SOLID
+		grid[height - 2][x] = SOLID
+		grid[height - 1][x] = SOLID
+	for y in height:
+		grid[y][0] = SOLID
+		grid[y][width - 1] = SOLID
+
+
+## Small blocks on the floor to make the ground less flat.
+func place_pillars() -> void:
+	var floor_y := height - 2
+	var center := get_spawn_cell().x
+	var placed := 0
+	var tries := 0
+
+	while placed < pillar_count and tries < 50:
+		tries += 1
+		var pillar_width := rng.randi_range(1, 2)
+		var pillar_height := rng.randi_range(1, mini(2, max_jump_height))
+		var last_x := width - 4 - pillar_width
+		if symmetric:
+			last_x = center - 4 - pillar_width
+		var x := rng.randi_range(3, last_x)
+		var x_end := x + pillar_width - 1
+		var top := floor_y - pillar_height
+
+		# Keep the spawn zone free
+		if x_end >= center - 3 and x <= center + 3:
+			continue
+		# Leave space around it and room to stand on top
+		if not is_area_empty(x - 1, top - player_height_tiles, x_end + 1, floor_y - 1):
+			continue
+
+		fill_area(x, top, x_end, floor_y - 1, SOLID)
+		if symmetric:
+			fill_area(mirror_x(x_end), top, mirror_x(x), floor_y - 1, SOLID)
+		placed += 1
+
+
+## Floating platforms in tiers. Each tier is one jump above the previous one,
+## and every platform is placed close to a platform of the tier below.
+func place_platforms() -> void:
+	var floor_y := height - 2
+	var previous_tier: Array = []  # Vector2i(start_x, length) of the tier below
+
+	for tier in range(1, platform_tiers + 1):
+		var y := floor_y - tier * max_jump_height
+		if y - player_height_tiles < 1:
+			break  # no room left under the ceiling
+
+		var current_tier: Array = []
+		var amount := rng.randi_range(min_platforms_per_tier, max_platforms_per_tier)
+		var tries := 0
+		while current_tier.size() < amount and tries < 30:
+			tries += 1
+			var length := rng.randi_range(min_platform_length, max_platform_length)
+			var last_x := width - 2 - length
+			if symmetric:
+				last_x = get_spawn_cell().x - 2 - length
+
+			var x := 0
+			if tier == 1:
+				x = rng.randi_range(2, last_x)  # the floor is below, anywhere is fine
+			else:
+				var parent: Vector2i = previous_tier[rng.randi_range(0, previous_tier.size() - 1)]
+				var min_x := parent.x - length - max_jump_distance + 2
+				var max_x := parent.x + parent.y + max_jump_distance - 2
+				x = rng.randi_range(min_x, max_x)
+			x = clampi(x, 2, last_x)
+
+			if try_place_platform(x, y, length):
+				current_tier.append(Vector2i(x, length))
+
+		if current_tier.is_empty():
+			break  # nothing to jump from for the next tier
+		previous_tier = current_tier
+
+
+func try_place_platform(x: int, y: int, length: int) -> bool:
+	var x_end := x + length - 1
+	# Free space around the platform: above to stand on it, below to stand under it
+	if not is_area_empty(x - 1, y - player_height_tiles, x_end + 1, y + player_height_tiles):
+		return false
+
+	fill_area(x, y, x_end, y, PLATFORM)
+	if symmetric:
+		fill_area(mirror_x(x_end), y, mirror_x(x), y, PLATFORM)
+	return true
+
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+
+func validate() -> bool:
+	errors = []
+	problem_cells = []
+
+	# 1. The limits must be closed
+	for x in width:
+		if grid[0][x] != SOLID or grid[height - 1][x] != SOLID:
+			errors.append("Hole in ceiling/floor at column %d" % x)
+	for y in height:
+		if grid[y][0] != SOLID or grid[y][width - 1] != SOLID:
+			errors.append("Hole in the walls at row %d" % y)
+
+	# 2. Every cell the player can reach from the spawn
+	reachable = find_reachable_cells()
+
+	# 3. Every surface (floor, pillar top, platform) must be free and reachable
+	for y in range(1, height):
+		for x in range(1, width - 1):
+			if grid[y][x] == EMPTY or grid[y - 1][x] != EMPTY:
+				continue  # not a surface
+			var stand := Vector2i(x, y - 1)
+			if not is_standable(stand.x, stand.y):
+				errors.append("Obstructed surface at %s" % stand)
+				problem_cells.append(stand)
+			elif not reachable.has(stand):
+				errors.append("Unreachable surface at %s" % stand)
+				problem_cells.append(stand)
+
+	return errors.is_empty()
+
+
+## Breadth-first search over the cells where the player can stand.
+func find_reachable_cells() -> Dictionary:
+	var visited := {}
+	var start := get_spawn_cell()
+	if not is_standable(start.x, start.y):
+		errors.append("Spawn cell %s is blocked" % start)
+		return visited
+
+	var queue: Array = [start]
+	visited[start] = true
+	while not queue.is_empty():
+		var cell: Vector2i = queue.pop_front()
+		for next in get_moves(cell):
+			if not visited.has(next):
+				visited[next] = true
+				queue.append(next)
+	return visited
+
+
+## All the cells the player can get to from "cell" in one move.
+func get_moves(cell: Vector2i) -> Array:
+	var moves: Array = []
+
+	# Walk left/right, or walk off a ledge and fall
+	for dir in [-1, 1]:
+		var x: int = cell.x + dir
+		if is_standable(x, cell.y):
+			moves.append(Vector2i(x, cell.y))
+		elif body_fits(x, cell.y):
+			var landing := fall_from(x, cell.y)
+			if landing.x != -1:
+				moves.append(landing)
+
+	# Jump to any standable cell in range with a clear path
+	for dy in range(-max_jump_height, max_jump_height + 1):
+		for dx in range(-max_jump_distance, max_jump_distance + 1):
+			if dx == 0 and dy == 0:
+				continue
+			var target := Vector2i(cell.x + dx, cell.y + dy)
+			if is_standable(target.x, target.y) and jump_path_clear(cell, target):
+				moves.append(target)
+
+	return moves
+
+
+## Drops straight down from (x, y). Returns the landing cell or (-1, -1).
+func fall_from(x: int, y: int) -> Vector2i:
+	var feet := y
+	while feet + 1 < height and grid[feet + 1][x] == EMPTY:
+		feet += 1
+	if is_standable(x, feet):
+		return Vector2i(x, feet)
+	return Vector2i(-1, -1)
+
+
+## Simplified jump: go up, move sideways at the top, come down on the target.
+## Platforms are one-way, so only SOLID cells block the way.
+func jump_path_clear(from: Vector2i, to: Vector2i) -> bool:
+	var top := mini(from.y, to.y)
+
+	# 1. Up from the start
+	for y in range(top, from.y + 1):
+		if not body_passable(from.x, y):
+			return false
+
+	# 2. Sideways at the top of the jump
+	var step := 1
+	if to.x < from.x:
+		step = -1
+	var x := from.x
+	while x != to.x:
+		x += step
+		if not body_passable(x, top):
+			return false
+
+	# 3. Down to the target, without landing on something else first
+	for y in range(top, to.y):
+		if grid[y + 1][to.x] != EMPTY:
+			return false
+
+	return true
+
+
+# ---------------------------------------------------------------------------
+# Repair (only used when every attempt failed)
+# ---------------------------------------------------------------------------
+
+func repair_layout() -> void:
+	for i in 10:
+		if validate():
+			return
+		for cell in problem_cells:
+			if not is_standable(cell.x, cell.y):
+				# Obstructed: clear the space the player needs
+				for h in player_height_tiles:
+					clear_cell(cell.x, cell.y - h)
+			else:
+				# Unreachable: remove the surface the player can't get to
+				clear_cell(cell.x, cell.y + 1)
+
+
+func clear_cell(x: int, y: int) -> void:
+	if is_inside(x, y) and not is_border(x, y):
+		grid[y][x] = EMPTY
+
+
+# ---------------------------------------------------------------------------
+# Painting the TileMapLayers
+# ---------------------------------------------------------------------------
+
+func paint_tiles() -> void:
+	ground.clear()
+	background.clear()
+	# Move both layers so the floor centre ends up at (0, 0)
+	ground.position = get_grid_offset()
+	background.position = get_grid_offset()
+
+	for y in height:
+		for x in width:
+			var cell := Vector2i(x, y)
+			if grid[y][x] == SOLID:
+				ground.set_cell(cell, SOURCE_ID, get_solid_tile(x, y))
+			elif grid[y][x] == PLATFORM:
+				ground.set_cell(cell, SOURCE_ID, PLATFORM_TILE)
+
+			if not is_border(x, y):
+				var bg_tile := BACKGROUND_TILE
+				if (x * 3 + y * 5) % 11 == 0:
+					bg_tile = BACKGROUND_LIGHT_TILE
+				if ground_spawner_cells.has(cell):
+					bg_tile = GROUND_SPAWNER_TILE
+				elif air_spawner_cells.has(cell):
+					bg_tile = AIR_SPAWNER_TILE
+				background.set_cell(cell, SOURCE_ID, bg_tile)
+
+
+func get_solid_tile(x: int, y: int) -> Vector2i:
+	if y >= height - 2 and x > 0 and x < width - 1:
+		return FLOOR_TILE
+	if is_border(x, y):
+		return WALL_TILE
+	return PILLAR_TILE
+
+
+# ---------------------------------------------------------------------------
+# Spawners
+# ---------------------------------------------------------------------------
+
+## Picks the cells for the spawners (after validation, so we know which
+## cells the player can reach). Uses the seeded rng: same seed, same spawners.
+func choose_spawner_cells() -> void:
+	ground_spawner_cells = []
+	air_spawner_cells = []
+	var center := get_spawn_cell().x
+
+	# Ground spawners: on reachable floor/platform spots, away from the player
+	var candidates: Array = []
+	for cell in reachable:
+		if absi(cell.x - center) >= spawner_min_distance_to_player:
+			candidates.append(cell)
+
+	var tries := 0
+	while ground_spawner_cells.size() < ground_spawner_count and tries < 100 and not candidates.is_empty():
+		tries += 1
+		var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+		if is_far_from_spawners(cell):
+			ground_spawner_cells.append(cell)
+
+	# Air spawners: in open air (3x3 empty area) in the upper part of the arena
+	tries = 0
+	while air_spawner_cells.size() < air_spawner_count and tries < 100:
+		tries += 1
+		var cell := Vector2i(rng.randi_range(2, width - 3), rng.randi_range(2, int(height / 2.0)))
+		if absi(cell.x - center) < spawner_min_distance_to_player:
+			continue
+		if is_area_empty(cell.x - 1, cell.y - 1, cell.x + 1, cell.y + 1) and is_far_from_spawners(cell):
+			air_spawner_cells.append(cell)
+
+
+## True if no other spawner is within 4 tiles of this cell.
+func is_far_from_spawners(cell: Vector2i) -> bool:
+	for other in ground_spawner_cells + air_spawner_cells:
+		if absi(cell.x - other.x) < 4 and absi(cell.y - other.y) < 4:
+			return false
+	return true
+
+
+## Deletes the old spawners (and their enemies) and creates the new ones.
+func create_spawners() -> void:
+	for old in spawners.get_children():
+		old.queue_free()
+
+	for cell in ground_spawner_cells:
+		add_spawner(ground_spawner_scene, cell, true)
+	for cell in air_spawner_cells:
+		add_spawner(air_spawner_scene, cell, false)
+
+
+func add_spawner(scene: PackedScene, cell: Vector2i, on_floor: bool) -> void:
+	if scene == null:
+		return
+	var spawner := scene.instantiate() as Node2D
+	# Ground enemies have their feet at their origin: put them on the floor
+	# surface (bottom of the cell). Flying enemies go in the centre of the cell.
+	var local := Vector2(cell.x * TILE_SIZE + TILE_SIZE / 2.0, cell.y * TILE_SIZE + TILE_SIZE / 2.0)
+	if on_floor:
+		local.y += TILE_SIZE / 2.0
+	spawner.position = get_grid_offset() + local
+	spawners.add_child(spawner)
+
+
+# ---------------------------------------------------------------------------
+# Player
+# ---------------------------------------------------------------------------
+
+func get_spawn_cell() -> Vector2i:
+	return Vector2i(int(width / 2.0), height - 3)
+
+
+## Where the top-left corner of the grid goes, so that the Coliseum's origin
+## (0, 0) is the centre of the floor surface.
+func get_grid_offset() -> Vector2:
+	return Vector2(-width * TILE_SIZE / 2.0, -(height - 2) * TILE_SIZE)
+
+
+## Global position for the player: centre of the floor (the Coliseum's origin),
+## raised so the feet touch the floor. The spawn zone is always kept clear.
+func get_spawn_position() -> Vector2:
+	return to_global(Vector2(0, -player_feet_offset))
+
+
+func place_player() -> void:
+	if player == null:
+		# Not assigned in the Inspector: look for a sibling called "Player"
+		player = get_parent().get_node_or_null("Player") as Node2D
+	if player == null:
+		push_warning("Coliseum: no player assigned, it won't be moved to the spawn")
+		return
+
+	player.global_position = get_spawn_position()
+	if player is CharacterBody2D:
+		player.velocity = Vector2.ZERO  # don't keep falling speed after regenerating
+
+	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	if camera != null:
+		var top_left := to_global(get_grid_offset())
+		camera.limit_left = int(top_left.x)
+		camera.limit_top = int(top_left.y)
+		camera.limit_right = int(top_left.x) + width * TILE_SIZE
+		camera.limit_bottom = int(top_left.y) + height * TILE_SIZE
+
+
+# ---------------------------------------------------------------------------
+# Batch test
+# ---------------------------------------------------------------------------
+
+func run_batch_test(count: int) -> void:
+	print("=== Coliseum batch test: seeds 1 to %d ===" % count)
+	var passed := 0
+	var repaired := 0
+	for s in range(1, count + 1):
+		var ok := generate(s, false)
+		var text := "  seed %d: " % s
+		if ok:
+			passed += 1
+			text += "OK"
+		else:
+			text += "FAIL"
+		text += " (attempts: %d" % last_attempts
+		if last_used_fallback:
+			repaired += 1
+			text += ", repaired"
+		text += ")"
+		if not ok:
+			text += " -> " + str(errors[0])
+		print(text)
+	print("=== %d / %d valid, %d needed repair ===" % [passed, count, repaired])
+
+
+# ---------------------------------------------------------------------------
+# Grid helpers
+# ---------------------------------------------------------------------------
+
+func is_inside(x: int, y: int) -> bool:
+	return x >= 0 and x < width and y >= 0 and y < height
+
+
+func is_border(x: int, y: int) -> bool:
+	return x == 0 or x == width - 1 or y == 0 or y >= height - 2
+
+
+func is_empty(x: int, y: int) -> bool:
+	return is_inside(x, y) and grid[y][x] == EMPTY
+
+
+## The player's body (player_height_tiles tall, feet at y) fits in empty cells.
+func body_fits(x: int, feet_y: int) -> bool:
+	for i in player_height_tiles:
+		if not is_empty(x, feet_y - i):
+			return false
+	return true
+
+
+## Like body_fits, but one-way platforms can be passed through.
+func body_passable(x: int, feet_y: int) -> bool:
+	for i in player_height_tiles:
+		var y := feet_y - i
+		if not is_inside(x, y) or grid[y][x] == SOLID:
+			return false
+	return true
+
+
+## The player can stand here: the body fits and there is ground below.
+func is_standable(x: int, y: int) -> bool:
+	if not body_fits(x, y) or not is_inside(x, y + 1):
+		return false
+	var below: int = grid[y + 1][x]
+	return below == SOLID or below == PLATFORM
+
+
+func is_area_empty(x1: int, y1: int, x2: int, y2: int) -> bool:
+	for y in range(y1, y2 + 1):
+		for x in range(x1, x2 + 1):
+			if not is_empty(x, y):
+				return false
+	return true
+
+
+func fill_area(x1: int, y1: int, x2: int, y2: int, value: int) -> void:
+	for y in range(y1, y2 + 1):
+		for x in range(x1, x2 + 1):
+			grid[y][x] = value
+
+
+func mirror_x(x: int) -> int:
+	return width - 1 - x
+
+
+# ---------------------------------------------------------------------------
+# Navigation helpers for enemies
+# They use the same grid and jump rules as the validation, so enemies only
+# try jumps the validator also considers possible.
+# ---------------------------------------------------------------------------
+
+## Grid cell that contains a world position.
+func world_to_cell(world_position: Vector2) -> Vector2i:
+	var local := to_local(world_position) - get_grid_offset()
+	return Vector2i(floori(local.x / TILE_SIZE), floori(local.y / TILE_SIZE))
+
+
+## Cell where someone with their feet at "feet_position" is standing.
+## Bodies are almost 1 tile wide, so the centre can be over a hole while the
+## body still rests on the edge of a platform. In that case this returns the
+## platform cell next to it (on the side the body is closer to).
+func get_standing_cell(feet_position: Vector2) -> Vector2i:
+	var cell := world_to_cell(feet_position - Vector2(0, 8))
+	if is_standable(cell.x, cell.y):
+		return cell
+
+	# Where inside the cell is the centre? 0 = left side, 1 = right side
+	var local_x := to_local(feet_position).x - get_grid_offset().x
+	var inside := local_x / TILE_SIZE - cell.x
+	var closer_side := -1
+	if inside >= 0.5:
+		closer_side = 1
+
+	if is_standable(cell.x + closer_side, cell.y):
+		return Vector2i(cell.x + closer_side, cell.y)
+	if is_standable(cell.x - closer_side, cell.y):
+		return Vector2i(cell.x - closer_side, cell.y)
+	return cell
+
+
+## World position of the bottom-centre of a cell (where feet go).
+func cell_to_world(cell: Vector2i) -> Vector2:
+	var local := Vector2(cell.x * TILE_SIZE + TILE_SIZE / 2.0, (cell.y + 1) * TILE_SIZE)
+	return to_global(get_grid_offset() + local)
+
+
+## The surface someone standing on "cell" can walk along without falling or
+## jumping. Returns Vector2i(left_x, right_x).
+func get_segment(cell: Vector2i) -> Vector2i:
+	var left := cell.x
+	while is_standable(left - 1, cell.y):
+		left -= 1
+	var right := cell.x
+	while is_standable(right + 1, cell.y):
+		right += 1
+	return Vector2i(left, right)
+
+
+## Best upward jump to get closer to "goal", taking off from anywhere on the
+## current surface. Returns [takeoff_cell, landing_cell], or [] if none.
+func find_up_jump(from: Vector2i, goal: Vector2i) -> Array:
+	if not is_standable(from.x, from.y):
+		return []
+	var segment := get_segment(from)
+	var best: Array = []
+	var best_score := 999999
+
+	for x in range(segment.x, segment.y + 1):
+		var takeoff := Vector2i(x, from.y)
+		for move in get_moves(takeoff):
+			if move.y >= from.y:
+				continue  # only jumps that go up
+			# Land close to the goal, without walking too much first
+			var score: int = absi(move.x - goal.x) + absi(move.y - goal.y) * 2 + absi(x - from.x)
+			if score < best_score:
+				best_score = score
+				best = [takeoff, move]
+	return best
+
+
+## Landing cell across a gap at the same height, or (-1, -1) if too far.
+func find_gap_landing(from: Vector2i, dir: int) -> Vector2i:
+	for distance in range(2, max_jump_distance + 1):
+		var target := Vector2i(from.x + distance * dir, from.y)
+		if is_standable(target.x, target.y) and jump_path_clear(from, target):
+			return target
+	return Vector2i(-1, -1)
+
+
+# ---------------------------------------------------------------------------
+# Debug view: green = reachable spot, red = problem
+# ---------------------------------------------------------------------------
+
+func _draw() -> void:
+	if not show_debug:
+		return
+	var offset := get_grid_offset()
+	for cell in reachable:
+		draw_rect(Rect2(offset.x + cell.x * TILE_SIZE + 24, offset.y + cell.y * TILE_SIZE + 24, 16, 16), Color(0, 1, 0, 0.5))
+	for cell in problem_cells:
+		draw_rect(Rect2(offset.x + cell.x * TILE_SIZE + 8, offset.y + cell.y * TILE_SIZE + 8, 48, 48), Color(1, 0, 0, 0.6))

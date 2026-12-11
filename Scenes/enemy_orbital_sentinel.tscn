@@ -242,12 +242,14 @@ animations = [{
 }]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
-radius = 15.0
+radius = 30.0
 
 [node name="EnemyOrbitalSentinel" type="CharacterBody2D" unique_id=1100243986]
+collision_layer = 4
 script = ExtResource("1_script")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1831384369]
+scale = Vector2(2, 2)
 texture_filter = 1
 sprite_frames = SubResource("SpriteFrames_sentinel")
 animation = &"attack"
@@ -258,4 +260,4 @@ frame_progress = 1.0
 shape = SubResource("CircleShape2D_body")
 
 [node name="Muzzle" type="Marker2D" parent="." unique_id=120870760]
-position = Vector2(12, 1)
+position = Vector2(24, 2)

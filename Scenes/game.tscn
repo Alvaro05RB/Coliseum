@@ -1,6 +1,8 @@
 [gd_scene format=3 uid="uid://cbc0pqihmroh7"]
 
 [ext_resource type="Texture2D" uid="uid://3o54njx61r7p" path="res://Sprites/Player.png" id="1_ebmjs"]
+[ext_resource type="PackedScene" path="res://Scenes/coliseum.tscn" id="2_coliseum"]
+[ext_resource type="Script" path="res://Scripts/player.gd" id="3_player"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -287,7 +289,7 @@ animations = [{
 }],
 "loop": 0,
 "name": &"Melee_Attack",
-"speed": 10.0
+"speed": 16.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -372,7 +374,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_7knny")
 }],
-"loop": 0,
+"loop": 1,
 "name": &"Melee_Run",
 "speed": 10.0
 }, {
@@ -491,15 +493,104 @@ animations = [{
 "loop": 0,
 "name": &"Ranged_Run",
 "speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i2p71")
+}],
+"loop": 1,
+"name": &"Melee_Jump",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_36jdj")
+}],
+"loop": 1,
+"name": &"Melee_Fall",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hve3p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mfdv2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hve3p")
+}],
+"loop": false,
+"name": &"Melee_Hit",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eu6ph")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_edr7y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eu6ph")
+}],
+"loop": false,
+"name": &"Ranged_Hit",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vuohh")
+}],
+"loop": true,
+"name": &"Ranged_Jump",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_du4n2")
+}],
+"loop": true,
+"name": &"Ranged_Fall",
+"speed": 10.0
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_hdkt6"]
 radius = 16.0
 height = 104.0
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sword"]
+size = Vector2(90, 100)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.07, 0.03, 0.1, 0.55)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.25, 0.6, 0.75)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.3, 0.08, 0.45, 0.75)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [node name="Game" type="Node2D" unique_id=555444195]
 
+[node name="Coliseum" parent="." instance=ExtResource("2_coliseum")]
+player = NodePath("../Player")
+
 [node name="Player" type="CharacterBody2D" parent="." unique_id=963685317]
+collision_layer = 2
+position = Vector2(0, -64)
+script = ExtResource("3_player")
+hp_bar = NodePath("../HUD/HPBar")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Player" unique_id=926355775]
 sprite_frames = SubResource("SpriteFrames_0yqnl")
@@ -508,3 +599,35 @@ animation = &"Melee_Idle"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Player" unique_id=1019515494]
 position = Vector2(-1, 8)
 shape = SubResource("CapsuleShape2D_hdkt6")
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+
+[node name="SwordHitbox" type="Area2D" parent="Player"]
+collision_layer = 0
+collision_mask = 4
+position = Vector2(55, 0)
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/SwordHitbox"]
+shape = SubResource("RectangleShape2D_sword")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="HPLabel" type="Label" parent="HUD"]
+offset_left = 20.0
+offset_top = 14.0
+offset_right = 60.0
+offset_bottom = 40.0
+theme_override_colors/font_color = Color(0.6, 0.4, 0.8, 0.85)
+theme_override_font_sizes/font_size = 18
+text = "HP"
+
+[node name="HPBar" type="ProgressBar" parent="HUD"]
+offset_left = 56.0
+offset_top = 16.0
+offset_right = 336.0
+offset_bottom = 38.0
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+value = 100.0
+show_percentage = false

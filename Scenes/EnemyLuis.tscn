@@ -147,9 +147,11 @@ animations = [{
 }]
 
 [node name="Node2D" type="Node2D" unique_id=479588806]
+texture_filter = 1
+scale = Vector2(2, 2)
 
 [node name="EnemyLuis" type="AnimatedSprite2D" parent="." unique_id=1492248985]
-position = Vector2(470, 175)
+position = Vector2(0, -23)
 sprite_frames = SubResource("SpriteFrames_8w0r3")
 animation = &"run"
 frame_progress = 0.15519306
