@@ -436,10 +436,12 @@ func _on_animation_finished() -> void:
 	elif sprite.animation == "death":
 		# Leave the body on the floor for a moment, then back to the pool
 		await get_tree().create_timer(1.0).timeout
-		if spawner != null:
+		if not is_inside_tree():
+			return  # the level was reloaded while waiting
+		if is_instance_valid(spawner):
 			spawner.call("release", self)
 		else:
-			queue_free()
+			queue_free()  # no spawner (placed by hand, or it was removed)
 
 
 # ---------------------------------------------------------------------------

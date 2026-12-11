@@ -196,10 +196,12 @@ func take_damage(amount: int) -> void:
 ## After the explosion animation, back to the pool.
 func _on_death_finished() -> void:
 	await get_tree().create_timer(0.5).timeout
-	if spawner != null:
+	if not is_inside_tree():
+		return  # the level was reloaded while waiting
+	if is_instance_valid(spawner):
 		spawner.call("release", self)
 	else:
-		queue_free()
+		queue_free()  # no spawner (placed by hand, or it was removed)
 
 
 func update_hp_bar() -> void:

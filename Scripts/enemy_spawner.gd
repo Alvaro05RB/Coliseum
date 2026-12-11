@@ -64,6 +64,8 @@ func _on_spawn_timer_timeout() -> void:
 ## Seconds between summons right now: shorter the longer the run lasts
 ## (the RunManager, in the "run" group, decides how much).
 func get_current_interval() -> float:
+	if not is_inside_tree():
+		return spawn_interval
 	var run := get_tree().get_first_node_in_group("run")
 	if run == null:
 		return spawn_interval
@@ -72,6 +74,8 @@ func get_current_interval() -> float:
 
 ## Enemies this spawner may have alive right now: more the longer the run lasts.
 func get_current_max_alive() -> int:
+	if not is_inside_tree():
+		return max_alive
 	var run := get_tree().get_first_node_in_group("run")
 	if run == null:
 		return max_alive
@@ -89,6 +93,11 @@ func summon() -> void:
 	show_effect()
 	await get_tree().create_timer(summon_time).timeout
 	is_summoning = false
+
+	# While we waited, the spawner may have left the game (the level reloads
+	# when the player dies, or a new map replaced it): then do nothing
+	if not is_inside_tree():
+		return
 
 	if retiring:
 		check_if_retired()

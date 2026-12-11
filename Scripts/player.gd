@@ -282,6 +282,8 @@ func _on_animation_finished() -> void:
 	elif is_playing_action("Die"):
 		# Wait a moment and restart the level
 		await get_tree().create_timer(1.5).timeout
+		if not is_inside_tree():
+			return
 		get_tree().reload_current_scene()
 
 
