@@ -289,7 +289,7 @@ animations = [{
 }],
 "loop": 0,
 "name": &"Melee_Attack",
-"speed": 16.0
+"speed": 24.0
 }, {
 "frames": [{
 "duration": 1.0,

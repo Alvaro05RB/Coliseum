@@ -680,6 +680,25 @@ func get_standing_cell(feet_position: Vector2) -> Vector2i:
 	return cell
 
 
+## True if a world position is inside a solid block (wall, floor, pillar).
+## One-way platforms don't count.
+func is_solid_at(world_position: Vector2) -> bool:
+	var cell := world_to_cell(world_position)
+	return not is_inside(cell.x, cell.y) or grid[cell.y][cell.x] == SOLID
+
+
+## True if a straight line between two world positions doesn't cross any
+## solid block. Checks points along the line every 16 pixels.
+## (One-way platforms don't block: projectiles fly through them.)
+func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
+	var steps := int(from.distance_to(to) / 16.0)
+	for i in range(1, steps):
+		var point := from.lerp(to, float(i) / steps)
+		if is_solid_at(point):
+			return false
+	return true
+
+
 ## World position of the bottom-centre of a cell (where feet go).
 func cell_to_world(cell: Vector2i) -> Vector2:
 	var local := Vector2(cell.x * TILE_SIZE + TILE_SIZE / 2.0, (cell.y + 1) * TILE_SIZE)
