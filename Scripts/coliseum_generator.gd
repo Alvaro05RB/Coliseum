@@ -147,9 +147,7 @@ func choose_theme() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_N:
-			generate(current_seed + 1)
-		elif event.keycode == KEY_F3:
+		if event.keycode == KEY_F3:
 			show_debug = not show_debug
 			queue_redraw()
 
