@@ -22,6 +22,8 @@ const TILE_SIZE_PX := 64.0
 @export var speed: float = 120.0
 ## Seconds to wait between attacks.
 @export var attack_cooldown: float = 1.0
+## Points the player gets for killing him.
+@export var score_value: int = 100
 
 @export_group("Jump")
 ## Strongest jump, same as the player (reaches 3 tiles high).
@@ -483,6 +485,8 @@ func die() -> void:
 	collision_layer = 0  # the player's attacks can't hit him anymore
 	hp_bar.visible = false
 	sprite.play("death")
+	# Tell the RunManager (in the "run" group) to give the player points
+	get_tree().call_group("run", "add_score", score_value, global_position)
 
 
 func update_hp_bar() -> void:

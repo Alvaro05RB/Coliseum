@@ -303,6 +303,7 @@ collision_layer = 4
 script = ExtResource("2_luis")
 max_hp = 75
 attack_cooldown = 2.25
+score_value = 120
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 texture_filter = 1

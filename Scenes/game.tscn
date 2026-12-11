@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://Scenes/coliseum.tscn" id="2_coliseum"]
 [ext_resource type="Script" path="res://Scripts/player.gd" id="3_player"]
 [ext_resource type="PackedScene" path="res://Scenes/player_bolt.tscn" id="4_bolt"]
+[ext_resource type="Script" path="res://Scripts/run_manager.gd" id="5_run"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -835,3 +836,41 @@ offset_bottom = 64.0
 theme_override_colors/font_color = Color(0.75, 0.55, 1, 0.9)
 theme_override_font_sizes/font_size = 14
 text = "[C] REWIND"
+
+[node name="ScoreLabel" type="Label" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 12.0
+offset_right = -20.0
+offset_bottom = 42.0
+grow_horizontal = 0
+pivot_offset = Vector2(280, 15)
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0.15, 0.05, 0.2, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 24
+text = "SCORE  0"
+horizontal_alignment = 2
+
+[node name="TimeLabel" type="Label" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 44.0
+offset_right = -20.0
+offset_bottom = 70.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(0.75, 0.55, 1, 0.95)
+theme_override_colors/font_outline_color = Color(0.1, 0.03, 0.15, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 20
+text = "00:00.0"
+horizontal_alignment = 2
+
+[node name="RunManager" type="Node" parent="."]
+script = ExtResource("5_run")
+score_label = NodePath("../HUD/ScoreLabel")
+time_label = NodePath("../HUD/TimeLabel")

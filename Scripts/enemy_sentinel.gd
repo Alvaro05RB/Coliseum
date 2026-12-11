@@ -11,6 +11,8 @@ extends EnemyOrbitalSentinel
 @export_group("Stats")
 @export var max_hp: int = 50
 @export var projectile_damage: int = 150
+## Points the player gets for destroying it.
+@export var score_value: int = 150
 
 @export_group("Flying")
 ## Max flying speed (pixels/second).
@@ -186,6 +188,7 @@ func take_damage(amount: int) -> void:
 		collision_layer = 0  # the player's attacks can't hit it anymore
 		hp_bar.visible = false
 		play_death()
+		get_tree().call_group("run", "add_score", score_value, global_position)
 	else:
 		play_hit()
 

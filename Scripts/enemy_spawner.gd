@@ -17,11 +17,12 @@ extends Node2D
 
 ## Enemies this spawner can create (one is picked at random each time).
 @export var enemy_scenes: Array[PackedScene] = []
-## Max enemies of EACH type this spawner will ever create.
+## Max enemies of EACH type this spawner creates (grows if max alive grows).
 @export var pool_size: int = 3
-## Max enemies from this spawner alive at the same time.
+## Max enemies from this spawner alive at the same time (at the start of
+## the run: the RunManager adds more as time passes).
 @export var max_alive: int = 2
-## Seconds between spawns.
+## Seconds between spawns (at the start: it gets shorter as time passes).
 @export var spawn_interval: float = 4.0
 ## Turn spawning on/off (difficulty can control this later).
 @export var spawning: bool = true
@@ -55,14 +56,31 @@ func _ready() -> void:
 
 
 func _on_spawn_timer_timeout() -> void:
-	spawn_timer.start(spawn_interval)
+	spawn_timer.start(get_current_interval())
 	if spawning and not retiring and not is_summoning and has_room():
 		summon()
 
 
+## Seconds between summons right now: shorter the longer the run lasts
+## (the RunManager, in the "run" group, decides how much).
+func get_current_interval() -> float:
+	var run := get_tree().get_first_node_in_group("run")
+	if run == null:
+		return spawn_interval
+	return spawn_interval / run.call("get_spawn_speed")
+
+
+## Enemies this spawner may have alive right now: more the longer the run lasts.
+func get_current_max_alive() -> int:
+	var run := get_tree().get_first_node_in_group("run")
+	if run == null:
+		return max_alive
+	return max_alive + run.call("get_extra_enemies")
+
+
 ## True if another enemy can be summoned now.
 func has_room() -> bool:
-	return not enemy_scenes.is_empty() and active_enemies.size() < max_alive
+	return not enemy_scenes.is_empty() and active_enemies.size() < get_current_max_alive()
 
 
 ## Plays the summon effect, waits, then the enemy appears (fading in).
@@ -153,7 +171,7 @@ func get_from_pool(scene: PackedScene) -> Node2D:
 
 	# 2. Otherwise create a new one, if this type hasn't reached pool_size
 	var created: int = created_count.get(scene, 0)
-	if created >= pool_size:
+	if created >= maxi(pool_size, get_current_max_alive()):  # the pool grows with difficulty
 		return null
 	created_count[scene] = created + 1
 	var new_enemy := scene.instantiate() as Node2D
