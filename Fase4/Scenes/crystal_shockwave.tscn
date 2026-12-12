@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Fase4/Scripts/crystal_shockwave.gd" id="1_script"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wave"]
+size = Vector2(52, 46)
+
+[node name="CrystalShockwave" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("1_script")
+
+[node name="Glow" type="Polygon2D" parent="."]
+z_index = -1
+color = Color(0.35, 0.95, 1, 0.3)
+polygon = PackedVector2Array(-30, 3, -20, -16, -8, -5, 0, -30, 8, -7, 20, -19, 30, 3)
+
+[node name="Crystal" type="Polygon2D" parent="."]
+color = Color(0.5, 0.95, 1, 0.95)
+polygon = PackedVector2Array(-26, 2, -18, -12, -8, -3, 0, -24, 8, -5, 18, -14, 26, 2)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -16)
+shape = SubResource("RectangleShape2D_wave")

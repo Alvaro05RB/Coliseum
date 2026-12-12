@@ -2,10 +2,11 @@
 
 [ext_resource type="Script" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
 [ext_resource type="PackedScene" uid="uid://bje7njwu7fb5p" path="res://Scenes/enemy_orbital_sentinel.tscn" id="2_sentinel"]
+[ext_resource type="PackedScene" path="res://Fase4/Scenes/phase_skitter.tscn" id="3_skitter"]
 
 [node name="AirSpawner" type="Node2D"]
 script = ExtResource("1_spawner")
-enemy_scenes = Array[PackedScene]([ExtResource("2_sentinel")])
+enemy_scenes = Array[PackedScene]([ExtResource("2_sentinel"), ExtResource("3_skitter")])
 max_alive = 1
 spawn_interval = 6.0
 
