@@ -10,6 +10,7 @@ var edit_two: LineEdit = null
 var button_one: Button = null
 var button_two: Button = null
 var wanted_count: int = 2
+var stick_ready: bool = true
 
 
 func _ready() -> void:
@@ -160,7 +161,7 @@ func show_menu() -> void:
 	box.add_child(start)
 
 	var hint := Label.new()
-	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nGamepads: pad 1 = P1, pad 2 = P2 (stick, A jump, X attack, B dash, Y rewind)\nEsc: back to this menu"
+	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nGamepads: pad 1 = P1, pad 2 = P2 (stick, A jump, X attack, B dash, Y rewind)\nMenu with pad: left/right = mode, A = start\nEsc: back to this menu"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.modulate = Color(1, 1, 1, 0.65)
@@ -217,6 +218,34 @@ func start_game() -> void:
 func clean_name(value: String, fallback: String) -> String:
 	var trimmed := value.strip_edges()
 	return fallback if trimmed.is_empty() else trimmed
+
+
+func _input(event: InputEvent) -> void:
+	if menu_layer == null:
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_DPAD_LEFT:
+			choose_mode(1)
+		elif event.button_index == JOY_BUTTON_DPAD_RIGHT:
+			choose_mode(2)
+		elif event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
+			start_game()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+		if absf(event.axis_value) < 0.5:
+			stick_ready = true
+		elif stick_ready:
+			stick_ready = false
+			choose_mode(2 if event.axis_value > 0.0 else 1)
+			get_viewport().set_input_as_handled()
+
+
+func choose_mode(mode: int) -> void:
+	button_one.set_pressed_no_signal(mode == 1)
+	button_two.set_pressed_no_signal(mode == 2)
+	set_mode(mode)
 
 
 func _unhandled_input(event: InputEvent) -> void:
