@@ -227,8 +227,9 @@ func load_high_scores() -> void:
 	if file.load(save_path) == OK:  # if there is no file yet, keep the zeros
 		best_score = file.get_value("high_score", "score", 0)
 		best_time = file.get_value("high_score", "time", 0.0)
-	for key in file.get_section_keys("players"):
-		personal_best[key] = int(file.get_value("players", key, 0))
+	if file.has_section("players"):
+		for key in file.get_section_keys("players"):
+			personal_best[key] = int(file.get_value("players", key, 0))
 
 
 ## Saves the records this run beat. Each one is checked on its own: a run can

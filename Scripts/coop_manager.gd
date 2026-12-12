@@ -223,6 +223,7 @@ func clean_name(value: String, fallback: String) -> String:
 func _input(event: InputEvent) -> void:
 	if menu_layer == null:
 		return
+	var viewport := get_viewport()
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_DPAD_LEFT:
 			choose_mode(1)
@@ -232,7 +233,7 @@ func _input(event: InputEvent) -> void:
 			start_game()
 		else:
 			return
-		get_viewport().set_input_as_handled()
+		viewport.set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
 		if absf(event.axis_value) < 0.5:
 			stick_ready = true
