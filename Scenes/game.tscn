@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://Scenes/player_bolt.tscn" id="4_bolt"]
 [ext_resource type="Script" path="res://Scripts/run_manager.gd" id="5_run"]
 [ext_resource type="Texture2D" path="res://Sprites/power_ups.png" id="6_icons"]
+[ext_resource type="Script" path="res://Scripts/coop_manager.gd" id="7_coop"]
+[ext_resource type="Script" path="res://Scripts/coop_camera.gd" id="8_cam"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -769,6 +771,10 @@ texture = SubResource("GradientTexture2D_glow")
 modulate = Color(0.85, 0.6, 1, 1)
 scale = Vector2(0.3, 0.3)
 texture = SubResource("GradientTexture2D_glow")
+
+[node name="Coop" type="Node" parent="."]
+script = ExtResource("7_coop")
+
 [node name="Player" type="CharacterBody2D" parent="." unique_id=963685317]
 collision_layer = 2
 position = Vector2(0, -64)
@@ -786,7 +792,8 @@ animation = &"Melee_Idle"
 position = Vector2(-1, 8)
 shape = SubResource("CapsuleShape2D_hdkt6")
 
-[node name="Camera2D" type="Camera2D" parent="Player"]
+[node name="CoopCamera" type="Camera2D" parent="."]
+script = ExtResource("8_cam")
 
 [node name="SwordHitbox" type="Area2D" parent="Player"]
 collision_layer = 0

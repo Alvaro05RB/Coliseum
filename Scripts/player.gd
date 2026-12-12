@@ -121,6 +121,13 @@ extends CharacterBody2D
 @export var blood_hunt_attack_speed: float = 1.5
 @export var blood_hunt_color: Color = Color(1.0, 0.25, 0.3, 0.6)
 
+@export_group("Co-op")
+@export var player_id: int = 1
+@export var tint: Color = Color.WHITE
+@export var revive_radius: float = 110.0
+@export var revive_time: float = 2.0
+@export var revive_hp_fraction: float = 0.4
+
 @export_group("UI")
 @export var hp_bar: ProgressBar
 
@@ -159,6 +166,9 @@ var blood_hunt_time_left: float = 0.0  # Blood hunt buff
 var shield_bar: ProgressBar = null
 var piercing_bar: ProgressBar = null
 var blood_hunt_bar: ProgressBar = null
+var revive_progress: float = 0.0
+var revive_label: Label = null
+var name_label: Label = null
 var aura_glow_color := Color.WHITE  # the sword aura's own colour (saved at start)
 var aura_sparkle_colors: Gradient = null
 var blood_sparkle_colors: Gradient = null
@@ -173,16 +183,22 @@ var rewind_cooldown_left: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")  # so enemies can find him
+	Players.setup_inputs()
 	if hp_bar == null:
 		hp_bar = get_node_or_null("../HUD/HPBar") as ProgressBar
 	if rewind_shadow == null:
 		rewind_shadow = get_node_or_null("../RewindShadow") as AnimatedSprite2D
 	if rewind_tether == null:
 		rewind_tether = get_node_or_null("../RewindTether") as Line2D
-	shield_bar = get_node_or_null("../HUD/Buffs/ShieldRow/Bar") as ProgressBar
-	piercing_bar = get_node_or_null("../HUD/Buffs/PiercingRow/Bar") as ProgressBar
-	blood_hunt_bar = get_node_or_null("../HUD/Buffs/BloodHuntRow/Bar") as ProgressBar
+	if shield_bar == null:
+		shield_bar = get_node_or_null("../HUD/Buffs/ShieldRow/Bar") as ProgressBar
+	if piercing_bar == null:
+		piercing_bar = get_node_or_null("../HUD/Buffs/PiercingRow/Bar") as ProgressBar
+	if blood_hunt_bar == null:
+		blood_hunt_bar = get_node_or_null("../HUD/Buffs/BloodHuntRow/Bar") as ProgressBar
 	prepare_aura_colors()
+	sprite.self_modulate = tint
+	create_labels()
 	hp = max_hp
 	update_hp_bar()
 
@@ -198,6 +214,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		velocity.x = 0
 		move_and_slide()
+		update_revive(delta)
 		return
 
 	# Rewind: remember this moment, move the shadow, maybe go back in time
@@ -212,24 +229,24 @@ func _physics_process(delta: float) -> void:
 	sprite.self_modulate.a = 0.6 if is_invulnerable() else 1.0
 	if is_on_floor():
 		can_air_dash = true
-	if Input.is_action_just_pressed("dash") and can_dash():
+	if Input.is_action_just_pressed(act("dash")) and can_dash():
 		start_dash()
 	if is_dashing:
 		update_dash(delta)
 		return
 
 	# Jump
-	if Input.is_action_just_pressed("jump") and is_on_floor():
+	if Input.is_action_just_pressed(act("jump")) and is_on_floor():
 		velocity.y = jump_velocity
-	if Input.is_action_just_released("jump") and velocity.y < 0:
+	if Input.is_action_just_released(act("jump")) and velocity.y < 0:
 		velocity.y *= jump_cut
 
 	# Attack (not while recovering from a hit)
-	if Input.is_action_just_pressed("attack") and not is_attacking and not is_hurt:
+	if Input.is_action_just_pressed(act("attack")) and not is_attacking and not is_hurt:
 		start_attack()
 
 	# Left / right
-	var direction := Input.get_axis("move_left", "move_right")
+	var direction := Input.get_axis(act("move_left"), act("move_right"))
 	velocity.x = direction * speed
 
 	# Turn around (not in the middle of a swing)
@@ -243,6 +260,10 @@ func _physics_process(delta: float) -> void:
 # ---------------------------------------------------------------------------
 # Animation
 # ---------------------------------------------------------------------------
+
+func act(action: String) -> StringName:
+	return Players.action_for(player_id, action)
+
 
 ## Plays "<form>_<action>", for example play_action("Run") -> "Melee_Run".
 func play_action(action: String) -> void:
@@ -284,7 +305,8 @@ func _on_animation_finished() -> void:
 		await get_tree().create_timer(1.5).timeout
 		if not is_inside_tree():
 			return
-		get_tree().reload_current_scene()
+		if Players.all_dead(get_tree()):
+			get_tree().reload_current_scene()
 
 
 # ---------------------------------------------------------------------------
@@ -298,7 +320,7 @@ func can_dash() -> bool:
 
 func start_dash() -> void:
 	# Dash where he is pressing, or where he is looking if nothing is pressed
-	var input := Input.get_axis("move_left", "move_right")
+	var input := Input.get_axis(act("move_left"), act("move_right"))
 	dash_direction = facing
 	if input != 0:
 		dash_direction = 1 if input > 0 else -1
@@ -575,6 +597,58 @@ func die() -> void:
 	play_action("Die")
 
 
+func create_labels() -> void:
+	revive_label = Label.new()
+	revive_label.position = Vector2(-40, -120)
+	revive_label.add_theme_font_size_override("font_size", 20)
+	revive_label.add_theme_color_override("font_color", Color(0.5, 1.0, 0.6))
+	revive_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	revive_label.add_theme_constant_override("outline_size", 4)
+	revive_label.visible = false
+	add_child(revive_label)
+	if Players.count < 2:
+		return
+	name_label = Label.new()
+	name_label.text = "P%d" % player_id
+	name_label.position = Vector2(-14, -105)
+	name_label.add_theme_font_size_override("font_size", 18)
+	name_label.add_theme_color_override("font_color", tint.lightened(0.3))
+	name_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	name_label.add_theme_constant_override("outline_size", 4)
+	add_child(name_label)
+
+
+func update_revive(delta: float) -> void:
+	var helped := false
+	for ally in Players.alive(get_tree()):
+		if ally.global_position.distance_to(global_position) <= revive_radius:
+			helped = true
+	if helped:
+		revive_progress += delta
+	else:
+		revive_progress = maxf(revive_progress - delta, 0.0)
+	revive_label.visible = revive_progress > 0.0
+	revive_label.text = "REVIVE %d%%" % int(minf(revive_progress / revive_time, 1.0) * 100.0)
+	if revive_progress >= revive_time:
+		revive()
+
+
+func revive() -> void:
+	is_dead = false
+	revive_progress = 0.0
+	revive_label.visible = false
+	is_attacking = false
+	is_hurt = false
+	velocity = Vector2.ZERO
+	hp = maxi(int(max_hp * revive_hp_fraction), 1)
+	grace_time_left = 1.5
+	play_action("Idle")
+	Audio.play("powerup")
+	spawn_hit_flash(sprite.global_position, Color(0.4, 1.0, 0.5, 0.8))
+	clear_rewind_history()
+	update_hp_bar()
+
+
 func update_hp_bar() -> void:
 	if hp_bar == null:
 		return
@@ -594,7 +668,7 @@ func update_rewind(delta: float) -> void:
 	update_shadow()
 	update_hp_bar()
 
-	if Input.is_action_just_pressed("rewind") and can_rewind():
+	if Input.is_action_just_pressed(act("rewind")) and can_rewind():
 		rewind()
 
 
@@ -859,5 +933,5 @@ func spawn_flash(where: Vector2) -> void:
 
 # Debug key to test the HP bar
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and player_id == 1:
 		take_damage(100)

@@ -157,8 +157,7 @@ func on_attack_frame(_frame: int) -> void:
 
 ## Finds the player and the coliseum. Returns false if there is no living player.
 func find_player() -> bool:
-	if player == null:
-		player = get_tree().get_first_node_in_group("player") as Player
+	player = Players.nearest(get_tree(), global_position) as Player
 	if coliseum == null:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 	return player != null and not player.is_dead

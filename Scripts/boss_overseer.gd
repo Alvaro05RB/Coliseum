@@ -78,7 +78,7 @@ var boss_panel: Control = null
 func _ready() -> void:
 	# In this group the rewind explosion hurts it, like the other flyers
 	add_to_group("flying_enemies")
-	player = get_tree().get_first_node_in_group("player") as Node2D
+	player = Players.nearest(get_tree(), global_position)
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 	muzzle_offset = muzzle.position
 
@@ -119,7 +119,7 @@ func calculate_max_hp() -> void:
 	var melee_dps := get_attack_dps("Melee_Attack", player.get("attack_damage"))
 	var ranged_dps := get_attack_dps("Ranged_Attack", player.get("ranged_damage"))
 	var average_dps := (melee_dps + ranged_dps) / 2.0
-	var hp_needed := average_dps * attack_uptime * target_fight_time
+	var hp_needed := average_dps * attack_uptime * target_fight_time * Players.hp_scale()
 	max_hp = maxi(int(round(hp_needed / 50.0)) * 50, min_hp)  # rounded to 50
 	print("Overseer HP: %d (player DPS: melee %.0f, ranged %.0f)" % [max_hp, melee_dps, ranged_dps])
 
@@ -139,7 +139,8 @@ func _physics_process(delta: float) -> void:
 	time_alive += delta
 	contact_cooldown -= delta
 	state_time_left -= delta
-	if is_dead or player == null:
+	player = Players.nearest(get_tree(), global_position)
+	if is_dead or player == null or player.get("is_dead"):
 		velocity = velocity.lerp(Vector2.ZERO, 3.0 * delta)
 		move_and_slide()
 		return
@@ -199,9 +200,10 @@ func face_player() -> void:
 func check_contact_damage() -> void:
 	if state == "overheat" or contact_cooldown > 0:
 		return
-	if global_position.distance_to(player.global_position) < 75:
-		contact_cooldown = 1.0
-		player.call("take_damage", contact_damage)
+	for target in Players.alive(get_tree()):
+		if global_position.distance_to(target.global_position) < 75:
+			contact_cooldown = 1.0
+			target.call("take_damage", contact_damage)
 
 
 # ---------------------------------------------------------------------------

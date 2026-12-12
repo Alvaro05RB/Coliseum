@@ -21,6 +21,7 @@ var fired: bool = false
 var has_hit: bool = false
 var height: float = 800.0
 var player: Node2D = null
+var hit_ids: Array = []
 
 
 ## Places the beam as a column from "top" to "bottom" at x.
@@ -49,7 +50,7 @@ func _process(delta: float) -> void:
 		return
 
 	# Beam active: hurt the player once if he is inside the column
-	if not has_hit and time_alive < warning_time + active_time:
+	if time_alive < warning_time + active_time:
 		check_player_hit()
 	if time_alive >= warning_time + active_time + 0.3:
 		queue_free()
@@ -70,10 +71,12 @@ func fire() -> void:
 
 
 func check_player_hit() -> void:
-	if player == null or not player.has_method("take_damage"):
-		return
-	var dx := absf(player.global_position.x - global_position.x)
-	var dy := absf(player.global_position.y - global_position.y)
-	if dx < width / 2.0 + 16.0 and dy < height / 2.0:  # 16 = about half the player's width
-		has_hit = true
-		player.call("take_damage", damage)
+	for target in Players.alive(get_tree()):
+		if hit_ids.has(target.get_instance_id()):
+			continue
+		var dx := absf(target.global_position.x - global_position.x)
+		var dy := absf(target.global_position.y - global_position.y)
+		if dx < width / 2.0 + 16.0 and dy < height / 2.0:
+			hit_ids.append(target.get_instance_id())
+			target.call("take_damage", damage)
+

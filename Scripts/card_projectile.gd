@@ -62,7 +62,7 @@ var glow_scale := Vector2.ONE
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
-	player = get_tree().get_first_node_in_group("player") as Node2D
+	player = Players.nearest(get_tree(), global_position)
 
 	sprite_scale = sprite.scale
 	glow_scale = glow.scale
@@ -89,6 +89,8 @@ func _physics_process(delta: float) -> void:
 	time_alive += delta
 
 	# Homing: turn the direction a little towards the player
+	if time_alive < homing_time:
+		player = Players.nearest(get_tree(), global_position)
 	if time_alive < homing_time and player != null and not player.get("is_dead"):
 		var wanted_angle := (player.global_position - global_position).angle()
 		# Turning fades smoothly from 100% at launch to 0% at homing_time

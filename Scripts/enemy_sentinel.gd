@@ -71,8 +71,7 @@ func reset_enemy() -> void:
 func _physics_process(delta: float) -> void:
 	cooldown_left -= delta
 
-	if player == null:
-		player = get_tree().get_first_node_in_group("player") as Player
+	player = Players.nearest(get_tree(), global_position) as Player
 	if coliseum == null:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 

@@ -739,7 +739,20 @@ func place_player() -> void:
 	if player.has_method("clear_rewind_history"):
 		player.call("clear_rewind_history")  # the shadow must not stay in the old map
 
-	var camera := player.get_node_or_null("Camera2D") as Camera2D
+	var offset := 0
+	for other in get_tree().get_nodes_in_group("player"):
+		if other == player:
+			continue
+		offset += 1
+		other.global_position = get_spawn_position() + Vector2(90.0 * offset, 0)
+		if other is CharacterBody2D:
+			other.velocity = Vector2.ZERO
+		if other.has_method("clear_rewind_history"):
+			other.call("clear_rewind_history")
+
+	var camera := get_tree().get_first_node_in_group("coop_camera") as Camera2D
+	if camera == null:
+		camera = player.get_node_or_null("Camera2D") as Camera2D
 	if camera != null:
 		var top_left := to_global(get_grid_offset())
 		camera.limit_left = int(top_left.x)

@@ -68,9 +68,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not running:
 		return
-	if player == null:
-		player = get_tree().get_first_node_in_group("player")
-	if player != null and player.get("is_dead"):
+	if Players.all_dead(get_tree()):
 		running = false  # the run is over: stop the timer
 		save_high_scores()
 		return
@@ -138,7 +136,7 @@ func get_spawn_speed() -> float:
 
 ## How many more enemies each spawner can have alive (0 at the start).
 func get_extra_enemies() -> int:
-	return mini(int(time_survived / seconds_per_extra_enemy), max_extra_enemies)
+	return mini(int(time_survived / seconds_per_extra_enemy) + (Players.count - 1) * 2, max_extra_enemies + (Players.count - 1) * 2)
 
 
 # ---------------------------------------------------------------------------
