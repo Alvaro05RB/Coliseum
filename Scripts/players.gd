@@ -16,10 +16,41 @@ const P1_ARROWS := {
 	"jump": KEY_UP,
 }
 
+const CONFIG_PATH := "user://players.cfg"
+
 static var count: int = 2
+static var names: Dictionary = {1: "P1", 2: "P2"}
+static var last_hitter: int = 1
+static var menu_done: bool = false
+static var labels: Dictionary = {}
+static var loaded: bool = false
+
+
+static func load_config() -> void:
+	loaded = true
+	var file := ConfigFile.new()
+	if file.load(CONFIG_PATH) != OK:
+		return
+	count = clampi(int(file.get_value("mode", "count", count)), 1, 2)
+	for id in [1, 2]:
+		names[id] = str(file.get_value("names", str(id), names[id]))
+
+
+static func save_config() -> void:
+	var file := ConfigFile.new()
+	file.set_value("mode", "count", count)
+	for id in [1, 2]:
+		file.set_value("names", str(id), names[id])
+	file.save(CONFIG_PATH)
+
+
+static func name_of(id: int) -> String:
+	return str(names.get(id, "P%d" % id))
 
 
 static func setup_inputs() -> void:
+	if not loaded:
+		load_config()
 	for action in P2_KEYS:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)

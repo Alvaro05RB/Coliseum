@@ -15,3 +15,7 @@ Decision: one shared dynamic camera (not split screen). The arena is a single cl
 - Revive: the living player stays within 110 px of the corpse for 2 s, returns with 40% HP and 1.5 s invulnerability.
 - Boss HP x1.75 and +2 enemies per spawner in 2P.
 - Start menu with 1P/2P selection, gamepads (needs per-device polling, `InputMap` does not filter by device), friendly-fire option: not done.
+
+## Phase 2 additions
+- Start menu (1P/2P, editable names saved in user://players.cfg); Esc reopens it, F2 toggles mode.
+- Per-player score (kills credited to last hitter: sword, dash, bolts, rewind) shown beside each HP bar with the personal BEST, saved by name in user://highscore.cfg [players].

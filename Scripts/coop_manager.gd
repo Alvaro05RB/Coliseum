@@ -4,22 +4,52 @@ extends Node
 @export var p2_tint: Color = Color(1.0, 0.62, 0.45)
 @export var p2_spawn_offset: Vector2 = Vector2(90.0, 0.0)
 
+var menu_layer: CanvasLayer = null
+var edit_one: LineEdit = null
+var edit_two: LineEdit = null
+var button_one: Button = null
+var button_two: Button = null
+var wanted_count: int = 2
+
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	Players.setup_inputs()
+	Players.last_hitter = 1
+	Players.labels = {}
 	var p1 := get_node_or_null("../Player") as Player
 	if p1 == null:
 		return
 	p1.player_id = 1
-	if Players.count < 2:
-		return
-	p1.tint = p1_tint
-	build_second_player(p1)
 	var hud := get_node_or_null("../HUD") as CanvasLayer
 	if hud != null:
-		var label := hud.get_node_or_null("HPLabel") as Label
-		if label != null:
-			label.text = "P1"
+		create_score_labels(hud)
+	if Players.count >= 2:
+		p1.tint = p1_tint
+		build_second_player(p1)
+	if not Players.menu_done:
+		show_menu()
+
+
+func create_score_labels(hud: CanvasLayer) -> void:
+	for id in range(1, Players.count + 1):
+		var label := Label.new()
+		label.name = "PlayerScore%d" % id
+		label.add_theme_font_size_override("font_size", 17)
+		label.add_theme_color_override("font_color", p1_tint if id == 1 else p2_tint)
+		label.add_theme_color_override("font_outline_color", Color(0.1, 0.03, 0.15))
+		label.add_theme_constant_override("outline_size", 4)
+		label.offset_left = 346.0
+		if id == 1:
+			label.offset_top = 13.0
+			label.offset_bottom = 39.0
+		else:
+			label.anchor_top = 1.0
+			label.anchor_bottom = 1.0
+			label.offset_top = -42.0
+			label.offset_bottom = -16.0
+		Players.labels[id] = label
+		hud.add_child.call_deferred(label)
 
 
 func build_second_player(p1: Player) -> void:
@@ -34,7 +64,6 @@ func build_second_player(p1: Player) -> void:
 
 	var label := hud.get_node("HPLabel").duplicate() as Label
 	label.name = "HPLabel2"
-	label.text = "P2"
 	label.anchor_top = 1.0
 	label.anchor_bottom = 1.0
 	label.offset_top = -42.0
@@ -79,8 +108,124 @@ func place_second_player(p1: Player, p2: Player) -> void:
 	p2.global_position = p1.global_position + p2_spawn_offset
 
 
+func show_menu() -> void:
+	get_tree().paused = true
+	wanted_count = Players.count
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 100
+	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+
+	var background := ColorRect.new()
+	background.color = Color(0.04, 0.02, 0.08, 0.9)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_layer.add_child(background)
+
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu_layer.add_child(centre)
+
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(380, 0)
+	box.add_theme_constant_override("separation", 12)
+	centre.add_child(box)
+
+	var title := Label.new()
+	title.text = "COLISEUM"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
+	box.add_child(title)
+
+	var modes := HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 8)
+	box.add_child(modes)
+	var group := ButtonGroup.new()
+	button_one = make_mode_button("1 PLAYER", group, Players.count == 1)
+	button_two = make_mode_button("2 PLAYERS", group, Players.count == 2)
+	modes.add_child(button_one)
+	modes.add_child(button_two)
+	button_one.pressed.connect(set_mode.bind(1))
+	button_two.pressed.connect(set_mode.bind(2))
+
+	edit_one = make_name_edit("Player 1 name", Players.name_of(1))
+	edit_two = make_name_edit("Player 2 name", Players.name_of(2))
+	box.add_child(edit_one)
+	box.add_child(edit_two)
+	edit_two.visible = Players.count == 2
+
+	var start := Button.new()
+	start.text = "START"
+	start.custom_minimum_size = Vector2(0, 44)
+	start.pressed.connect(start_game)
+	box.add_child(start)
+
+	var hint := Label.new()
+	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nEsc: back to this menu"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.modulate = Color(1, 1, 1, 0.65)
+	box.add_child(hint)
+
+	add_child(menu_layer)
+	edit_one.grab_focus.call_deferred()
+
+
+func make_mode_button(text: String, group: ButtonGroup, pressed: bool) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.toggle_mode = true
+	button.button_group = group
+	button.button_pressed = pressed
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = Vector2(0, 40)
+	return button
+
+
+func make_name_edit(placeholder: String, value: String) -> LineEdit:
+	var edit := LineEdit.new()
+	edit.placeholder_text = placeholder
+	edit.text = value
+	edit.max_length = 12
+	edit.custom_minimum_size = Vector2(0, 38)
+	edit.text_submitted.connect(func(_text: String) -> void: start_game())
+	return edit
+
+
+func set_mode(mode: int) -> void:
+	wanted_count = mode
+	edit_two.visible = mode == 2
+
+
+func start_game() -> void:
+	Players.names[1] = clean_name(edit_one.text, "P1")
+	Players.names[2] = clean_name(edit_two.text, "P2")
+	Players.menu_done = true
+	var changed := wanted_count != Players.count
+	Players.count = wanted_count
+	Players.save_config()
+	menu_layer.queue_free()
+	menu_layer = null
+	get_tree().paused = false
+	if changed:
+		get_tree().reload_current_scene()
+		return
+	for p in get_tree().get_nodes_in_group("player"):
+		p.call("refresh_name")
+	get_tree().call_group("run", "update_labels")
+
+
+func clean_name(value: String, fallback: String) -> String:
+	var trimmed := value.strip_edges()
+	return fallback if trimmed.is_empty() else trimmed
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
+	if menu_layer != null or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_ESCAPE:
+		Players.menu_done = false
+		get_tree().reload_current_scene()
+	elif event.keycode == KEY_F2:
 		Players.count = 3 - Players.count
-		Players.setup_inputs()
+		Players.save_config()
 		get_tree().reload_current_scene()

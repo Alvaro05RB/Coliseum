@@ -36,6 +36,8 @@ extends Node
 @export var save_path: String = "user://highscore.cfg"
 
 var score: int = 0
+var scores: Dictionary = {1: 0, 2: 0}
+var personal_best: Dictionary = {}
 var time_survived: float = 0.0
 var running: bool = true
 var player: Node = null
@@ -148,6 +150,8 @@ func add_score(points: int, where: Vector2) -> void:
 	if not running:
 		return
 	score += points
+	var scorer := Players.last_hitter if Players.count > 1 else 1
+	scores[scorer] = int(scores.get(scorer, 0)) + points
 	update_labels()
 	show_floating_points(points, where)
 
@@ -180,11 +184,22 @@ func show_floating_points(points: int, where: Vector2) -> void:
 # ---------------------------------------------------------------------------
 
 func update_labels() -> void:
+	update_player_labels()
 	if score_label != null:
 		score_label.text = "SCORE  %d" % score
 	if time_label != null:
 		time_label.text = format_time(time_survived)
 	update_best_label()
+
+
+func update_player_labels() -> void:
+	for id in Players.labels:
+		var label := Players.labels[id] as Label
+		if label == null or not is_instance_valid(label):
+			continue
+		var player_name := Players.name_of(id)
+		var best := maxi(int(personal_best.get(player_name, 0)), int(scores.get(id, 0)))
+		label.text = "%s  %d   BEST %d" % [player_name, int(scores.get(id, 0)), best]
 
 
 ## "BEST 4200 · 03:12.5". If this run is beating a record, the record shown
@@ -212,6 +227,8 @@ func load_high_scores() -> void:
 	if file.load(save_path) == OK:  # if there is no file yet, keep the zeros
 		best_score = file.get_value("high_score", "score", 0)
 		best_time = file.get_value("high_score", "time", 0.0)
+	for key in file.get_section_keys("players"):
+		personal_best[key] = int(file.get_value("players", key, 0))
 
 
 ## Saves the records this run beat. Each one is checked on its own: a run can
@@ -222,6 +239,11 @@ func save_high_scores() -> void:
 	var file := ConfigFile.new()
 	file.set_value("high_score", "score", best_score)
 	file.set_value("high_score", "time", best_time)
+	for id in range(1, Players.count + 1):
+		var player_name := Players.name_of(id)
+		personal_best[player_name] = maxi(int(personal_best.get(player_name, 0)), int(scores.get(id, 0)))
+	for key in personal_best:
+		file.set_value("players", key, personal_best[key])
 	file.save(save_path)
 
 

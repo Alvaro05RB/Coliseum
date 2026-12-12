@@ -55,6 +55,7 @@ var coliseum: Coliseum = null
 # loads the player's bolt, which uses this script, so naming the Player class
 # here would make the two scripts need each other while loading.
 var player: Node2D = null
+var owner_id: int = 0
 var sprite_scale := Vector2.ONE
 var glow_scale := Vector2.ONE
 
@@ -156,6 +157,8 @@ func _on_body_entered(body: Node2D) -> void:
 	if not body.has_method("take_damage"):
 		return
 	hit_targets.append(body)
+	if owner_id > 0:
+		Players.last_hitter = owner_id
 	body.call("take_damage", damage)
 
 	if hit_targets.size() >= max_hits:

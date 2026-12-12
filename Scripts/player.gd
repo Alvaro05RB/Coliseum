@@ -393,6 +393,7 @@ func damage_dashed_enemies() -> void:
 		dash_hit_list.append(body)
 		if body.get("is_dead"):
 			continue
+		Players.last_hitter = player_id
 		body.call("take_damage", dash_damage)
 		blood_hunt_lifesteal(dash_damage)  # the Melee dash is melee damage too
 		spawn_hit_flash(body.global_position + Vector2(0, -40), dash_damage_color)
@@ -457,6 +458,7 @@ func shoot_bolt() -> void:
 	var bolt := ranged_projectile_scene.instantiate() as Node2D
 	get_parent().add_child(bolt)
 	bolt.global_position = global_position + Vector2(muzzle_offset.x * facing, muzzle_offset.y)
+	bolt.set("owner_id", player_id)
 	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, ranged_damage)
 	Audio.play("bolt_shoot")
 	if piercing_time_left > 0:
@@ -530,6 +532,7 @@ func hit_enemies() -> void:
 			continue
 		# Any living enemy with a take_damage(amount) function gets hit
 		if body.has_method("take_damage") and not body.get("is_dead"):
+			Players.last_hitter = player_id
 			body.call("take_damage", attack_damage)
 			blood_hunt_lifesteal(attack_damage)
 			Audio.play("sword_hit")  # limited in Audio, so many hits = one clang
@@ -609,13 +612,18 @@ func create_labels() -> void:
 	if Players.count < 2:
 		return
 	name_label = Label.new()
-	name_label.text = "P%d" % player_id
+	name_label.text = Players.name_of(player_id)
 	name_label.position = Vector2(-14, -105)
 	name_label.add_theme_font_size_override("font_size", 18)
 	name_label.add_theme_color_override("font_color", tint.lightened(0.3))
 	name_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	name_label.add_theme_constant_override("outline_size", 4)
 	add_child(name_label)
+
+
+func refresh_name() -> void:
+	if name_label != null:
+		name_label.text = Players.name_of(player_id)
 
 
 func update_revive(delta: float) -> void:
@@ -906,6 +914,7 @@ func rewind_explosion(centre: Vector2) -> void:
 		if enemy.has_method("get_body_centre"):
 			body_position = enemy.call("get_body_centre")
 		if centre.distance_to(body_position) <= rewind_radius:
+			Players.last_hitter = player_id
 			enemy.call("take_damage", rewind_damage)
 
 	if rewind_explosion_scene != null:
