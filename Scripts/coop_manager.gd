@@ -160,7 +160,7 @@ func show_menu() -> void:
 	box.add_child(start)
 
 	var hint := Label.new()
-	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nEsc: back to this menu"
+	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nGamepads: pad 1 = P1, pad 2 = P2 (stick, A jump, X attack, B dash, Y rewind)\nEsc: back to this menu"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.modulate = Color(1, 1, 1, 0.65)

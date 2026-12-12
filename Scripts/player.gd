@@ -207,6 +207,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	update_pad()
 	# Gravity (uses the project gravity, 980 by default)
 	if not is_on_floor():
 		velocity += get_gravity() * delta
@@ -229,24 +230,24 @@ func _physics_process(delta: float) -> void:
 	sprite.self_modulate.a = 0.6 if is_invulnerable() else 1.0
 	if is_on_floor():
 		can_air_dash = true
-	if Input.is_action_just_pressed(act("dash")) and can_dash():
+	if just_pressed("dash") and can_dash():
 		start_dash()
 	if is_dashing:
 		update_dash(delta)
 		return
 
 	# Jump
-	if Input.is_action_just_pressed(act("jump")) and is_on_floor():
+	if just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
-	if Input.is_action_just_released(act("jump")) and velocity.y < 0:
+	if just_released("jump") and velocity.y < 0:
 		velocity.y *= jump_cut
 
 	# Attack (not while recovering from a hit)
-	if Input.is_action_just_pressed(act("attack")) and not is_attacking and not is_hurt:
+	if just_pressed("attack") and not is_attacking and not is_hurt:
 		start_attack()
 
 	# Left / right
-	var direction := Input.get_axis(act("move_left"), act("move_right"))
+	var direction := move_axis()
 	velocity.x = direction * speed
 
 	# Turn around (not in the middle of a swing)
@@ -260,6 +261,40 @@ func _physics_process(delta: float) -> void:
 # ---------------------------------------------------------------------------
 # Animation
 # ---------------------------------------------------------------------------
+
+const PAD_BUTTONS := {"jump": JOY_BUTTON_A, "dash": JOY_BUTTON_B, "attack": JOY_BUTTON_X, "rewind": JOY_BUTTON_Y}
+var pad_now: Dictionary = {}
+var pad_before: Dictionary = {}
+
+
+func update_pad() -> void:
+	pad_before = pad_now.duplicate()
+	for key in PAD_BUTTONS:
+		pad_now[key] = Input.is_joy_button_pressed(player_id - 1, PAD_BUTTONS[key])
+
+
+func just_pressed(action: String) -> bool:
+	return Input.is_action_just_pressed(act(action)) or (pad_now.get(action, false) and not pad_before.get(action, false))
+
+
+func just_released(action: String) -> bool:
+	return Input.is_action_just_released(act(action)) or (pad_before.get(action, false) and not pad_now.get(action, false))
+
+
+func move_axis() -> float:
+	var value := Input.get_axis(act("move_left"), act("move_right"))
+	if value != 0.0:
+		return value
+	var device := player_id - 1
+	value = Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
+	if absf(value) > 0.3:
+		return signf(value)
+	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT):
+		return -1.0
+	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT):
+		return 1.0
+	return 0.0
+
 
 func act(action: String) -> StringName:
 	return Players.action_for(player_id, action)
@@ -320,7 +355,7 @@ func can_dash() -> bool:
 
 func start_dash() -> void:
 	# Dash where he is pressing, or where he is looking if nothing is pressed
-	var input := Input.get_axis(act("move_left"), act("move_right"))
+	var input := move_axis()
 	dash_direction = facing
 	if input != 0:
 		dash_direction = 1 if input > 0 else -1
@@ -676,7 +711,7 @@ func update_rewind(delta: float) -> void:
 	update_shadow()
 	update_hp_bar()
 
-	if Input.is_action_just_pressed(act("rewind")) and can_rewind():
+	if just_pressed("rewind") and can_rewind():
 		rewind()
 
 
