@@ -5,6 +5,7 @@ extends Node
 @export var p2_spawn_offset: Vector2 = Vector2(90.0, 0.0)
 
 var menu_layer: CanvasLayer = null
+var pause_layer: CanvasLayer = null
 var edit_one: LineEdit = null
 var edit_two: LineEdit = null
 var button_one: Button = null
@@ -161,7 +162,7 @@ func show_menu() -> void:
 	box.add_child(start)
 
 	var hint := Label.new()
-	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nGamepads: pad 1 = P1, pad 2 = P2 (stick, A jump, X attack, B dash, Y rewind)\nMenu with pad: left/right = mode, A = start\nEsc: back to this menu"
+	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nGamepads: pad 1 = P1, pad 2 = P2 (stick, A jump, X attack, B dash, Y rewind)\nMenu with pad: left/right = mode, A = start\nEsc / Start: pause menu"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.modulate = Color(1, 1, 1, 0.65)
@@ -222,6 +223,7 @@ func clean_name(value: String, fallback: String) -> String:
 
 func _input(event: InputEvent) -> void:
 	if menu_layer == null:
+		check_pause_input(event)
 		return
 	var viewport := get_viewport()
 	if event is InputEventJoypadButton and event.pressed:
@@ -243,6 +245,106 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func check_pause_input(event: InputEvent) -> void:
+	var viewport := get_viewport()
+	var toggle := false
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		toggle = true
+	elif event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_START:
+			toggle = true
+		elif event.button_index == JOY_BUTTON_B and pause_layer != null:
+			toggle = true
+	if toggle:
+		toggle_pause()
+		viewport.set_input_as_handled()
+
+
+func toggle_pause() -> void:
+	if pause_layer != null:
+		resume_game()
+	else:
+		open_pause()
+
+
+func open_pause() -> void:
+	get_tree().paused = true
+	pause_layer = CanvasLayer.new()
+	pause_layer.layer = 90
+	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+
+	var background := ColorRect.new()
+	background.color = Color(0.04, 0.02, 0.08, 0.8)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(background)
+
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(centre)
+
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(280, 0)
+	box.add_theme_constant_override("separation", 10)
+	centre.add_child(box)
+
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
+	box.add_child(title)
+
+	var resume := make_pause_button("RESUME", resume_game)
+	box.add_child(resume)
+	box.add_child(make_pause_button("RESTART", restart_run))
+	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
+	box.add_child(make_pause_button("QUIT", quit_game))
+
+	var hint := Label.new()
+	hint.text = "Esc / Start: resume"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.modulate = Color(1, 1, 1, 0.65)
+	box.add_child(hint)
+
+	add_child(pause_layer)
+	resume.grab_focus.call_deferred()
+
+
+func make_pause_button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 42)
+	button.pressed.connect(action)
+	return button
+
+
+func close_pause() -> void:
+	if pause_layer != null:
+		pause_layer.queue_free()
+		pause_layer = null
+	get_tree().paused = false
+
+
+func resume_game() -> void:
+	close_pause()
+
+
+func restart_run() -> void:
+	close_pause()
+	get_tree().reload_current_scene()
+
+
+func back_to_menu() -> void:
+	Players.menu_done = false
+	close_pause()
+	get_tree().reload_current_scene()
+
+
+func quit_game() -> void:
+	get_tree().quit()
+
+
 func choose_mode(mode: int) -> void:
 	button_one.set_pressed_no_signal(mode == 1)
 	button_two.set_pressed_no_signal(mode == 2)
@@ -250,12 +352,9 @@ func choose_mode(mode: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if menu_layer != null or not (event is InputEventKey) or not event.pressed or event.echo:
+	if menu_layer != null or pause_layer != null or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	if event.keycode == KEY_ESCAPE:
-		Players.menu_done = false
-		get_tree().reload_current_scene()
-	elif event.keycode == KEY_F2:
+	if event.keycode == KEY_F2:
 		Players.count = 3 - Players.count
 		Players.save_config()
 		get_tree().reload_current_scene()
