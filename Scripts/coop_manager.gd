@@ -247,6 +247,9 @@ func _input(event: InputEvent) -> void:
 
 func check_pause_input(event: InputEvent) -> void:
 	var viewport := get_viewport()
+	if pause_layer != null and navigate_pause(event):
+		viewport.set_input_as_handled()
+		return
 	var toggle := false
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		toggle = true
@@ -258,6 +261,37 @@ func check_pause_input(event: InputEvent) -> void:
 	if toggle:
 		toggle_pause()
 		viewport.set_input_as_handled()
+
+
+func navigate_pause(event: InputEvent) -> bool:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or not pause_layer.is_ancestor_of(focused):
+		var first := pause_layer.find_children("*", "Button", true, false)
+		if not first.is_empty():
+			(first[0] as Button).grab_focus()
+			focused = first[0] as Button
+	var step := 0
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_A:
+			if focused is Button:
+				(focused as Button).pressed.emit()
+			return true
+		elif event.button_index == JOY_BUTTON_DPAD_UP:
+			step = -1
+		elif event.button_index == JOY_BUTTON_DPAD_DOWN:
+			step = 1
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
+		if absf(event.axis_value) < 0.5:
+			stick_ready = true
+		elif stick_ready:
+			stick_ready = false
+			step = 1 if event.axis_value > 0.0 else -1
+	if step == 0 or focused == null:
+		return false
+	var target: Control = focused.find_next_valid_focus() if step > 0 else focused.find_prev_valid_focus()
+	if target != null:
+		target.grab_focus()
+	return true
 
 
 func toggle_pause() -> void:
