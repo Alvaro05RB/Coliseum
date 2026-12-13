@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://bq13ybdh3q2xr"]
+
+[ext_resource type="Script" uid="uid://dwq85nchx0xv1" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
+[ext_resource type="PackedScene" path="res://Scenes/fase2_enemy_adrian_cyber_lancer.tscn" id="2_lancer"]
+[ext_resource type="PackedScene" path="res://Scenes/fase2_enemy_adrian_rail_sniper.tscn" id="3_sniper"]
+
+[node name="GroundSpawnerRound2" type="Node2D" unique_id=424109761]
+script = ExtResource("1_spawner")
+enemy_scenes = Array[PackedScene]([ExtResource("2_lancer"), ExtResource("3_sniper")])
+effect_offset = Vector2(0, -48)
+
+[node name="SpawnTimer" type="Timer" parent="." unique_id=668677672]
+one_shot = true
+
+[node name="Enemies" type="Node2D" parent="." unique_id=409583249]

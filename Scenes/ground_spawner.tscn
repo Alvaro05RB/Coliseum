@@ -1,17 +1,17 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://daee1blopadia"]
 
-[ext_resource type="Script" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
+[ext_resource type="Script" uid="uid://dwq85nchx0xv1" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
 [ext_resource type="PackedScene" uid="uid://cv4hgetfhxqbn" path="res://Scenes/EnemyLuis.tscn" id="2_luis"]
 [ext_resource type="PackedScene" uid="uid://dervlooxdrsox" path="res://Scenes/enemyAdrian.tscn" id="3_adrian"]
 [ext_resource type="PackedScene" path="res://Fase4/Scenes/prism_warden.tscn" id="4_warden"]
 [ext_resource type="PackedScene" path="res://Fase4/Scenes/lattice_weaver.tscn" id="5_weaver"]
 
-[node name="GroundSpawner" type="Node2D"]
+[node name="GroundSpawner" type="Node2D" unique_id=1133279951]
 script = ExtResource("1_spawner")
 enemy_scenes = Array[PackedScene]([ExtResource("2_luis"), ExtResource("3_adrian"), ExtResource("4_warden"), ExtResource("5_weaver")])
 effect_offset = Vector2(0, -48)
 
-[node name="SpawnTimer" type="Timer" parent="."]
+[node name="SpawnTimer" type="Timer" parent="." unique_id=829106579]
 one_shot = true
 
-[node name="Enemies" type="Node2D" parent="."]
+[node name="Enemies" type="Node2D" parent="." unique_id=1134604750]

@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
-[ext_resource type="PackedScene" path="res://Scenes/enemy_orbital_sentinel.tscn" id="2_sentinel"]
+[ext_resource type="Script" uid="uid://dwq85nchx0xv1" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
+[ext_resource type="PackedScene" uid="uid://bje7njwu7fb5p" path="res://Scenes/enemy_orbital_sentinel.tscn" id="2_sentinel"]
 [ext_resource type="PackedScene" path="res://Fase4/Scenes/phase_skitter.tscn" id="3_skitter"]
 
 [node name="Fase4AirSpawner" type="Node2D"]

@@ -1,0 +1,87 @@
+[gd_scene format=3 uid="uid://f855npl7cja1"]
+
+[ext_resource type="Texture2D" uid="uid://dh3e2kwqgvgcf" path="res://AnimacionesFase2Jefe/Gemini_Generated_Image_bikymcbik.png" id="1_iqw05"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_56d4i"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(0, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tlmtu"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(128, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r5m5s"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(256, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i5w8r"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(384, 128, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a8k0b"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j2ifn"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_on44b"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ssn62"]
+atlas = ExtResource("1_iqw05")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_0proe"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_56d4i")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_tlmtu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r5m5s")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i5w8r")
+}],
+"loop": 1,
+"name": &"explosion",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a8k0b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j2ifn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_on44b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ssn62")
+}],
+"loop": 1,
+"name": &"shoot",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_0proe"]
+radius = 13.038404
+
+[node name="Fase2ProjectileBoss" type="Area2D" unique_id=1099209045]
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=882093403]
+sprite_frames = SubResource("SpriteFrames_0proe")
+animation = &"shoot"
+frame = 2
+frame_progress = 0.42330205
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=262374399]
+position = Vector2(9, 1)
+shape = SubResource("CircleShape2D_0proe")

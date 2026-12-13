@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://dh6mkl4001xqo"]
+
+[ext_resource type="Script" uid="uid://dwq85nchx0xv1" path="res://Scripts/enemy_spawner.gd" id="1_spawner"]
+[ext_resource type="PackedScene" path="res://Scenes/fase2_enemy_adrian_aegis_drone.tscn" id="2_drone"]
+
+[node name="AirSpawnerRound2" type="Node2D" unique_id=295238441]
+script = ExtResource("1_spawner")
+enemy_scenes = Array[PackedScene]([ExtResource("2_drone")])
+max_alive = 1
+spawn_interval = 6.0
+
+[node name="SpawnTimer" type="Timer" parent="." unique_id=516084236]
+one_shot = true
+
+[node name="Enemies" type="Node2D" parent="." unique_id=1078802231]
