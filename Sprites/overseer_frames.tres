@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cjtus1w1glj2d"]
 
 [ext_resource type="Texture2D" uid="uid://cnka7o5e6g53r" path="res://Scenes/orbital_sentinel_sheet.png" id="2_sheet"]
 
@@ -239,4 +239,3 @@ animations = [{
 "name": &"idle",
 "speed": 4.0
 }]
-
