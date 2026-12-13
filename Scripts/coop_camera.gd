@@ -8,6 +8,9 @@ extends Camera2D
 @export var zoom_speed: float = 4.0
 
 var coliseum: Coliseum = null
+var shake_strength: float = 0.0
+var shake_time_left: float = 0.0
+var shake_duration: float = 0.0
 
 
 func _ready() -> void:
@@ -17,7 +20,25 @@ func _ready() -> void:
 	make_current()
 
 
+## Shakes the view: "strength" pixels at first, fading out over "duration".
+func shake(strength: float, duration: float) -> void:
+	if strength >= shake_strength * (shake_time_left / maxf(shake_duration, 0.001)):
+		shake_strength = strength
+		shake_duration = duration
+		shake_time_left = duration
+
+
+func update_shake(delta: float) -> void:
+	if shake_time_left <= 0.0:
+		offset = Vector2.ZERO
+		return
+	shake_time_left -= delta
+	var k := maxf(shake_time_left, 0.0) / shake_duration
+	offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_strength * k
+
+
 func _physics_process(delta: float) -> void:
+	update_shake(delta)
 	if coliseum == null:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 	apply_limits()

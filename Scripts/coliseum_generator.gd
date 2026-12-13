@@ -606,7 +606,7 @@ func _process(delta: float) -> void:
 
 	power_up_time_left -= delta
 	if power_up_time_left <= 0:
-		power_up_time_left = power_up_interval
+		power_up_time_left = get_power_up_interval()
 		spawn_power_up()
 
 
@@ -617,7 +617,9 @@ func _process(delta: float) -> void:
 ## Puts a random power-up on a random floor or platform spot the player can
 ## reach (not on a spawner, not where another power-up already is).
 func spawn_power_up() -> void:
-	if power_up_scene == null or power_ups.get_child_count() >= max_power_ups:
+	var run := get_tree().get_first_node_in_group("run")
+	var max_count := max_power_ups if run == null else int(run.call("get_max_power_ups"))
+	if power_up_scene == null or power_ups.get_child_count() >= max_count:
 		return
 
 	# Spots already taken by other power-ups
@@ -634,19 +636,52 @@ func spawn_power_up() -> void:
 		return
 
 	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
-	var kinds := ["shield", "first_aid", "piercing", "blood_hunt"]
+	var kinds := ["shield", "first_aid", "piercing", "blood_hunt", "explosive"]
 	var power_up := power_up_scene.instantiate() as Node2D
-	power_up.set("kind", kinds[rng.randi_range(0, kinds.size() - 1)])
+	if run != null:
+		power_up.set("kind", run.call("pick_power_up_kind"))  # depends on the phase
+	else:
+		power_up.set("kind", kinds[rng.randi_range(0, kinds.size() - 1)])
 	power_ups.add_child(power_up)
 	# Floating a bit above the floor of that cell
 	power_up.global_position = cell_to_world(cell) - Vector2(0, 36)
+
+
+## Puts a power-up of "kind" on the reachable floor/platform spot closest to
+## "where" (e.g. where a boss died in the air), even if the map already has
+## max_power_ups.
+func drop_power_up(kind: String, where: Vector2) -> void:
+	if power_up_scene == null or reachable.is_empty():
+		return
+	var best_cell: Vector2i = reachable.keys()[0]
+	var best_distance := INF
+	for cell in reachable:
+		var distance := cell_to_world(cell).distance_squared_to(where)
+		if distance < best_distance:
+			best_distance = distance
+			best_cell = cell
+	var power_up := power_up_scene.instantiate() as Node2D
+	power_up.set("kind", kind)
+	power_ups.add_child(power_up)
+	power_up.global_position = cell_to_world(best_cell) - Vector2(0, 36)
 
 
 ## Removes every power-up (for a new map).
 func clear_power_ups() -> void:
 	for power_up in power_ups.get_children():
 		power_up.queue_free()
-	power_up_time_left = power_up_interval
+	power_up_time_left = get_power_up_interval()
+
+
+## Seconds between power-ups: the RunManager decides (more often in later
+## phases and endless mode), or "power_up_interval" without one.
+func get_power_up_interval() -> float:
+	if not is_inside_tree():
+		return power_up_interval
+	var run := get_tree().get_first_node_in_group("run")
+	if run == null:
+		return power_up_interval
+	return run.call("get_power_up_interval")
 
 
 ## Retires "spawners_to_move" random spawners and creates new ones of the
@@ -880,6 +915,21 @@ func get_standing_cell(feet_position: Vector2) -> Vector2i:
 	if is_standable(cell.x - closer_side, cell.y):
 		return Vector2i(cell.x - closer_side, cell.y)
 	return cell
+
+
+## The stretch of floor/platform someone standing on "cell" can walk along
+## without falling or hitting a wall: Vector2i(first column, last column).
+## Used by enemies that dash, so they never dash off an edge.
+func get_floor_run(cell: Vector2i) -> Vector2i:
+	if not is_standable(cell.x, cell.y):
+		return Vector2i(cell.x, cell.x)
+	var left := cell.x
+	while is_standable(left - 1, cell.y):
+		left -= 1
+	var right := cell.x
+	while is_standable(right + 1, cell.y):
+		right += 1
+	return Vector2i(left, right)
 
 
 ## True if a world position is inside a solid block (wall, floor, pillar).

@@ -6,6 +6,7 @@ extends Node
 
 var menu_layer: CanvasLayer = null
 var pause_layer: CanvasLayer = null
+var victory_open: bool = false  # the pause layer is the victory screen
 var edit_one: LineEdit = null
 var edit_two: LineEdit = null
 var button_one: Button = null
@@ -16,6 +17,7 @@ var stick_ready: bool = true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("coop")
 	Players.setup_inputs()
 	Players.last_hitter = 1
 	Players.labels = {}
@@ -83,7 +85,7 @@ func build_second_player(p1: Player) -> void:
 	buffs.name = "Buffs2"
 	buffs.anchor_top = 1.0
 	buffs.anchor_bottom = 1.0
-	buffs.offset_top = -110.0
+	buffs.offset_top = -132.0  # room for 4 buff rows above the HP bar
 	buffs.offset_bottom = -48.0
 
 	var p2 := p1.duplicate() as Player
@@ -96,6 +98,7 @@ func build_second_player(p1: Player) -> void:
 	p2.shield_bar = buffs.get_node("ShieldRow/Bar") as ProgressBar
 	p2.piercing_bar = buffs.get_node("PiercingRow/Bar") as ProgressBar
 	p2.blood_hunt_bar = buffs.get_node("BloodHuntRow/Bar") as ProgressBar
+	p2.explosive_bar = buffs.get_node("ExplosiveRow/Bar") as ProgressBar
 
 	parent.add_child.call_deferred(shadow)
 	parent.add_child.call_deferred(tether)
@@ -295,6 +298,9 @@ func navigate_pause(event: InputEvent) -> bool:
 
 
 func toggle_pause() -> void:
+	if victory_open:
+		continue_endless()
+		return
 	if pause_layer != null:
 		resume_game()
 	else:
@@ -302,6 +308,19 @@ func toggle_pause() -> void:
 
 
 func open_pause() -> void:
+	var box := make_menu_layer("PAUSED", Color(0.85, 0.7, 1.0))
+	var resume := make_pause_button("RESUME", resume_game)
+	box.add_child(resume)
+	box.add_child(make_pause_button("RESTART", restart_run))
+	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
+	box.add_child(make_pause_button("QUIT", quit_game))
+	box.add_child(make_hint("Esc / Start: resume"))
+	resume.grab_focus.call_deferred()
+
+
+## Pauses the game and opens a centred menu panel (pause_layer, so the
+## gamepad navigation works on it). Returns the box to put the content in.
+func make_menu_layer(title_text: String, title_color: Color) -> VBoxContainer:
 	get_tree().paused = true
 	pause_layer = CanvasLayer.new()
 	pause_layer.layer = 90
@@ -322,27 +341,72 @@ func open_pause() -> void:
 	centre.add_child(box)
 
 	var title := Label.new()
-	title.text = "PAUSED"
+	title.text = title_text
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 38)
-	title.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
+	title.add_theme_color_override("font_color", title_color)
 	box.add_child(title)
+	add_child(pause_layer)
+	return box
 
-	var resume := make_pause_button("RESUME", resume_game)
-	box.add_child(resume)
-	box.add_child(make_pause_button("RESTART", restart_run))
-	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
-	box.add_child(make_pause_button("QUIT", quit_game))
 
+func make_hint(text: String) -> Label:
 	var hint := Label.new()
-	hint.text = "Esc / Start: resume"
+	hint.text = text
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.modulate = Color(1, 1, 1, 0.65)
-	box.add_child(hint)
+	return hint
 
-	add_child(pause_layer)
-	resume.grab_focus.call_deferred()
+
+## The end of the run (after the final boss). "stats" comes from the
+## RunManager: time, score, scores (player id -> points), new_record.
+func show_victory(stats: Dictionary) -> void:
+	if pause_layer != null:
+		close_pause()
+	victory_open = true
+	var box := make_menu_layer("RUN COMPLETE", Color(1.0, 0.85, 0.4))
+	box.custom_minimum_size = Vector2(340, 0)
+
+	var lines: Array = ["TIME   %s" % stats.get("time", ""), "SCORE   %d" % int(stats.get("score", 0))]
+	if Players.count > 1:
+		var scores: Dictionary = stats.get("scores", {})
+		for id in range(1, Players.count + 1):
+			lines.append("%s   %d" % [Players.name_of(id), int(scores.get(id, 0))])
+	for text in lines:
+		var label := Label.new()
+		label.text = text
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 20)
+		box.add_child(label)
+	if stats.get("new_record", false):
+		var record := Label.new()
+		record.text = "NEW RECORD!"
+		record.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		record.add_theme_font_size_override("font_size", 22)
+		record.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		box.add_child(record)
+		var tween := record.create_tween().set_loops()
+		tween.tween_property(record, "modulate:a", 0.4, 0.4)
+		tween.tween_property(record, "modulate:a", 1.0, 0.4)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 8)
+	box.add_child(spacer)
+	var keep_going := make_pause_button("CONTINUE (ENDLESS)", continue_endless)
+	box.add_child(keep_going)
+	box.add_child(make_pause_button("RESTART", restart_run))
+	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
+	box.add_child(make_hint("Esc / Start: continue"))
+	keep_going.grab_focus.call_deferred()
+
+
+func continue_endless() -> void:
+	victory_open = false
+	close_pause()
+	var run := get_tree().get_first_node_in_group("run")
+	if run != null:
+		run.call("continue_endless")
 
 
 func make_pause_button(text: String, action: Callable) -> Button:
@@ -354,6 +418,7 @@ func make_pause_button(text: String, action: Callable) -> Button:
 
 
 func close_pause() -> void:
+	victory_open = false
 	if pause_layer != null:
 		pause_layer.queue_free()
 		pause_layer = null

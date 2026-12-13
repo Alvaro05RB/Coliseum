@@ -8,6 +8,12 @@
 [ext_resource type="Texture2D" path="res://Sprites/power_ups.png" id="6_icons"]
 [ext_resource type="Script" path="res://Scripts/coop_manager.gd" id="7_coop"]
 [ext_resource type="Script" path="res://Scripts/coop_camera.gd" id="8_cam"]
+[ext_resource type="Script" path="res://Scripts/wave_phase.gd" id="14_wavephase"]
+[ext_resource type="Resource" path="res://Phases/phase_1.tres" id="9_phase1"]
+[ext_resource type="Resource" path="res://Phases/phase_2.tres" id="10_phase2"]
+[ext_resource type="Resource" path="res://Phases/phase_3.tres" id="11_phase3"]
+[ext_resource type="Resource" path="res://Phases/phase_4.tres" id="12_phase4"]
+[ext_resource type="Resource" path="res://Phases/phase_5.tres" id="13_phase5"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -689,6 +695,17 @@ region = Rect2(128, 0, 64, 64)
 atlas = ExtResource("6_icons")
 region = Rect2(192, 0, 64, 64)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_explosive"]
+atlas = ExtResource("6_icons")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_explosive_fill"]
+bg_color = Color(1, 0.55, 0.15, 0.85)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shield_fill"]
 bg_color = Color(0.3, 0.6, 1, 0.85)
 corner_radius_top_left = 3
@@ -950,6 +967,7 @@ score_label = NodePath("../HUD/ScoreLabel")
 time_label = NodePath("../HUD/TimeLabel")
 best_label = NodePath("../HUD/BestLabel")
 boss_banner = NodePath("../HUD/BossBanner")
+phases = Array[ExtResource("14_wavephase")]([ExtResource("9_phase1"), ExtResource("10_phase2"), ExtResource("11_phase3"), ExtResource("12_phase4"), ExtResource("13_phase5")])
 
 
 [node name="Buffs" type="VBoxContainer" parent="HUD"]
@@ -1022,6 +1040,27 @@ max_value = 10.0
 value = 10.0
 show_percentage = false
 
+[node name="ExplosiveRow" type="HBoxContainer" parent="HUD/Buffs"]
+visible = false
+theme_override_constants/separation = 6
+
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/ExplosiveRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(18, 18)
+texture = SubResource("AtlasTexture_icon_explosive")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/ExplosiveRow"]
+custom_minimum_size = Vector2(150, 10)
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_explosive_fill")
+max_value = 10.0
+value = 10.0
+show_percentage = false
+
 [node name="BossPanel" type="Control" parent="HUD"]
 visible = false
 layout_mode = 3
@@ -1049,6 +1088,45 @@ text = "THE OVERSEER"
 horizontal_alignment = 1
 
 [node name="Bar" type="ProgressBar" parent="HUD/BossPanel"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 22.0
+offset_bottom = 38.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_boss_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
+value = 100.0
+show_percentage = false
+
+[node name="BossPanel2" type="Control" parent="HUD"]
+visible = false
+layout_mode = 3
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -260.0
+offset_top = 50.0
+offset_right = 260.0
+offset_bottom = 90.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="Name" type="Label" parent="HUD/BossPanel2"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 20.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.9, 0.75, 1, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.02, 0.15, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+text = "BOSS"
+horizontal_alignment = 1
+
+[node name="Bar" type="ProgressBar" parent="HUD/BossPanel2"]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0

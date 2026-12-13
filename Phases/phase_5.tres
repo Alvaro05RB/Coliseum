@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WavePhase" format=3]
+
+[ext_resource type="Script" path="res://Scripts/wave_phase.gd" id="1_phase"]
+[ext_resource type="PackedScene" path="res://Scenes/enemy_ninja.tscn" id="2_ninja"]
+[ext_resource type="PackedScene" path="res://Scenes/enemy_lizard.tscn" id="3_lizard"]
+[ext_resource type="PackedScene" path="res://Scenes/enemy_bee.tscn" id="4_bee"]
+[ext_resource type="PackedScene" path="res://Scenes/boss_apex.tscn" id="5_apex"]
+
+[resource]
+script = ExtResource("1_phase")
+phase_name = "PHASE 5"
+ground_enemies = Array[PackedScene]([ExtResource("2_ninja"), ExtResource("3_lizard")])
+air_enemies = Array[PackedScene]([ExtResource("4_bee")])
+boss_scene = ExtResource("5_apex")
+boss_name = "THE APEX"
+duration = 60.0
+start_spawn_speed = 1.2
+peak_spawn_speed = 1.5
+start_extra_enemies = 0
+peak_extra_enemies = 1
+start_max_enemies = 5
+peak_max_enemies = 9

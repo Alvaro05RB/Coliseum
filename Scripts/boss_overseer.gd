@@ -1,5 +1,6 @@
 extends CharacterBody2D
-## THE OVERSEER - boss. The RunManager makes it appear at 1:00.
+## THE OVERSEER - boss. The RunManager brings it in at the end of a phase
+## (it is also the stand-in for phases that have no boss yet).
 ##
 ## A giant Orbital Sentinel (same animations, 4x bigger) that floats above
 ## the player and repeats a cycle of attacks:
@@ -69,6 +70,11 @@ var slammed: bool = false
 var time_alive: float = 0.0
 var muzzle_offset: Vector2 = Vector2.ZERO
 
+## Set by the RunManager before it is added (the phase's boss name, and more
+## or less HP in endless mode).
+var boss_name: String = "THE OVERSEER"
+var hp_multiplier: float = 1.0
+
 var player: Node2D = null
 var coliseum: Coliseum = null
 var boss_bar: ProgressBar = null
@@ -85,12 +91,12 @@ func _ready() -> void:
 	calculate_max_hp()
 	hp = max_hp
 
-	# Boss HP bar at the top of the screen
-	boss_panel = get_tree().current_scene.get_node_or_null("HUD/BossPanel") as Control
+	# Boss HP bar at the top of the screen (the RunManager hands out a free one)
+	var run := get_tree().get_first_node_in_group("run")
+	if run != null:
+		boss_panel = run.call("claim_boss_panel", self)
 	if boss_panel != null:
 		boss_bar = boss_panel.get_node("Bar") as ProgressBar
-		boss_panel.visible = true
-		boss_panel.modulate = Color.WHITE
 	update_boss_bar()
 
 	sprite.modulate = TINT
@@ -105,30 +111,9 @@ func _ready() -> void:
 # HP from the player's damage
 # ---------------------------------------------------------------------------
 
-## HP = average player damage per second x attack uptime x fight length.
-## The damage per second of each form is read from the player itself
-## (damage of one attack / seconds one attack animation lasts), so if the
-## player gets stronger or faster, the boss gets more HP automatically.
-## With the current numbers: Melee 50 / (8 frames / 21.6 fps) = 135 DPS,
-## Ranged 50 / (8 frames / 32.4 fps) = 202 DPS, average 169
-## -> 169 x 0.35 x 50 s = about 2950 HP (an Adrian has 100).
+## Calculated from the player's damage (see boss_hp.gd).
 func calculate_max_hp() -> void:
-	if player == null:
-		max_hp = 3000
-		return
-	var melee_dps := get_attack_dps("Melee_Attack", player.get("attack_damage"))
-	var ranged_dps := get_attack_dps("Ranged_Attack", player.get("ranged_damage"))
-	var average_dps := (melee_dps + ranged_dps) / 2.0
-	var hp_needed := average_dps * attack_uptime * target_fight_time * Players.hp_scale()
-	max_hp = maxi(int(round(hp_needed / 50.0)) * 50, min_hp)  # rounded to 50
-	print("Overseer HP: %d (player DPS: melee %.0f, ranged %.0f)" % [max_hp, melee_dps, ranged_dps])
-
-
-## Damage per second of one player attack animation.
-func get_attack_dps(animation: String, damage: int) -> float:
-	var frames := (player.get_node("AnimatedSprite2D") as AnimatedSprite2D).sprite_frames
-	var seconds := frames.get_frame_count(animation) / frames.get_animation_speed(animation)
-	return damage / seconds
+	max_hp = BossHP.calculate(player, target_fight_time, attack_uptime, min_hp, hp_multiplier, boss_name)
 
 
 # ---------------------------------------------------------------------------
@@ -406,9 +391,14 @@ func die() -> void:
 	if boss_panel != null:
 		boss_panel.create_tween().tween_property(boss_panel, "modulate:a", 0.0, 0.6)
 	await get_tree().create_timer(0.6).timeout
-	if boss_panel != null:
-		boss_panel.visible = false
 	queue_free()
+
+
+func _exit_tree() -> void:
+	# Give the HP bar back (also when the debug skip key removes it)
+	var run := get_tree().get_first_node_in_group("run") if is_inside_tree() else null
+	if run != null and boss_panel != null:
+		run.call("release_boss_panel", boss_panel)
 
 
 func spawn_explosion(where: Vector2, size: float) -> void:

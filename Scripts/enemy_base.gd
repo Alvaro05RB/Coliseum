@@ -117,8 +117,10 @@ func _physics_process(delta: float) -> void:
 	if flinch_reset_left <= 0:
 		flinch_count = 0
 
-	if is_dead or is_attacking or is_hurt:
+	if is_dead or is_hurt:
 		velocity.x = 0
+	elif is_attacking:
+		velocity.x = get_attack_velocity_x()  # 0 unless the attack moves him
 	elif is_on_floor():
 		has_air_target = false
 		velocity.x = 0
@@ -128,7 +130,7 @@ func _physics_process(delta: float) -> void:
 		steer_in_air()
 
 	# Slide away from enemies overlapping him (also while attacking)
-	if is_on_floor() and not is_dead:
+	if is_on_floor() and not is_dead and get_attack_velocity_x() == 0.0:
 		velocity.x += get_crowd_push() * push_speed
 
 	move_and_slide()
@@ -149,6 +151,12 @@ func think() -> void:
 ## Called on every frame of the "attack" animation.
 func on_attack_frame(_frame: int) -> void:
 	pass
+
+
+## Horizontal speed while attacking (most enemies stand still: 0).
+## Enemies whose attack moves them (like the Ninja's dash) return it here.
+func get_attack_velocity_x() -> float:
+	return 0.0
 
 
 # ---------------------------------------------------------------------------

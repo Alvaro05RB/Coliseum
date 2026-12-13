@@ -56,11 +56,15 @@ var coliseum: Coliseum = null
 # here would make the two scripts need each other while loading.
 var player: Node2D = null
 var owner_id: int = 0
+## The player who shot it, only while Explosive hits is on (then each hit
+## calls the player's explosive_hit()). Node2D for the same reason as "player".
+var shooter: Node2D = null
 var sprite_scale := Vector2.ONE
 var glow_scale := Vector2.ONE
 
 
 func _ready() -> void:
+	add_to_group("projectiles")  # the RunManager clears enemy ones when a boss comes
 	body_entered.connect(_on_body_entered)
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 	player = Players.nearest(get_tree(), global_position)
@@ -157,9 +161,12 @@ func _on_body_entered(body: Node2D) -> void:
 	if not body.has_method("take_damage"):
 		return
 	hit_targets.append(body)
+	Players.last_hit_melee = false  # a bolt is a ranged hit
 	if owner_id > 0:
 		Players.last_hitter = owner_id
 	body.call("take_damage", damage)
+	if shooter != null and is_instance_valid(shooter):
+		shooter.call("explosive_hit", body, damage)
 
 	if hit_targets.size() >= max_hits:
 		explode()  # that was the last target it could hit

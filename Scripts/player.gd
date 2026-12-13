@@ -120,6 +120,12 @@ extends CharacterBody2D
 ## Blood hunt: Melee attacks play this many times faster (1.5 = +50%).
 @export var blood_hunt_attack_speed: float = 1.5
 @export var blood_hunt_color: Color = Color(1.0, 0.25, 0.3, 0.6)
+## Explosive hits: enemies this close (pixels) to the one hit also get hurt.
+@export var explosive_radius: float = 110.0
+## Explosive hits: part of the hit's damage the enemies around take (0.5 = 50%).
+@export var explosive_damage_fraction: float = 0.5
+## Explosive hits: colour of the explosion.
+@export var explosive_color: Color = Color(1.5, 0.9, 0.45, 0.9)
 
 @export_group("Co-op")
 @export var player_id: int = 1
@@ -163,6 +169,8 @@ var shield_hits: int = 0            # hits the Magic shield can still block
 var shield_grace_left: float = 0.0   # can't be hurt right after a block
 var piercing_time_left: float = 0.0  # Piercing shots buff
 var blood_hunt_time_left: float = 0.0  # Blood hunt buff
+var explosive_time_left: float = 0.0  # Explosive hits buff
+var explosive_bar: ProgressBar = null
 var shield_bar: ProgressBar = null
 var piercing_bar: ProgressBar = null
 var blood_hunt_bar: ProgressBar = null
@@ -196,6 +204,8 @@ func _ready() -> void:
 		piercing_bar = get_node_or_null("../HUD/Buffs/PiercingRow/Bar") as ProgressBar
 	if blood_hunt_bar == null:
 		blood_hunt_bar = get_node_or_null("../HUD/Buffs/BloodHuntRow/Bar") as ProgressBar
+	if explosive_bar == null:
+		explosive_bar = get_node_or_null("../HUD/Buffs/ExplosiveRow/Bar") as ProgressBar
 	prepare_aura_colors()
 	sprite.self_modulate = tint
 	create_labels()
@@ -429,8 +439,10 @@ func damage_dashed_enemies() -> void:
 		if body.get("is_dead"):
 			continue
 		Players.last_hitter = player_id
+		Players.last_hit_melee = true
 		body.call("take_damage", dash_damage)
 		blood_hunt_lifesteal(dash_damage)  # the Melee dash is melee damage too
+		explosive_hit(body, dash_damage)
 		spawn_hit_flash(body.global_position + Vector2(0, -40), dash_damage_color)
 
 
@@ -498,6 +510,8 @@ func shoot_bolt() -> void:
 	Audio.play("bolt_shoot")
 	if piercing_time_left > 0:
 		bolt.set("max_hits", 999)  # Piercing shots: goes through every enemy
+	if explosive_time_left > 0:
+		bolt.set("shooter", self)  # Explosive hits: the bolt calls explosive_hit()
 
 
 # ---------------------------------------------------------------------------
@@ -568,8 +582,10 @@ func hit_enemies() -> void:
 		# Any living enemy with a take_damage(amount) function gets hit
 		if body.has_method("take_damage") and not body.get("is_dead"):
 			Players.last_hitter = player_id
+			Players.last_hit_melee = true
 			body.call("take_damage", attack_damage)
 			blood_hunt_lifesteal(attack_damage)
+			explosive_hit(body, attack_damage)
 			Audio.play("sword_hit")  # limited in Audio, so many hits = one clang
 
 
@@ -852,6 +868,8 @@ func apply_power_up(kind: String) -> void:
 			piercing_time_left = buff_duration
 		"blood_hunt":
 			blood_hunt_time_left = buff_duration
+		"explosive":
+			explosive_time_left = buff_duration
 
 
 ## Called every frame: counts the buffs down and updates their looks.
@@ -859,6 +877,7 @@ func update_power_ups(delta: float) -> void:
 	shield_grace_left -= delta
 	piercing_time_left = maxf(piercing_time_left - delta, 0.0)
 	blood_hunt_time_left = maxf(blood_hunt_time_left - delta, 0.0)
+	explosive_time_left = maxf(explosive_time_left - delta, 0.0)
 
 	# Shield bubble: strong with 2 hits, weaker with 1, flickers after a block
 	shield_bubble.visible = shield_hits > 0
@@ -905,6 +924,42 @@ func blood_hunt_lifesteal(damage_done: int) -> void:
 		heal(int(damage_done * blood_hunt_heal))
 
 
+## Explosive hits: when an attack hits "target", it explodes. Every other
+## enemy within explosive_radius takes part of the damage. Called by the
+## sword, the dash and the bolt (through its "shooter").
+func explosive_hit(target: Node2D, damage: int) -> void:
+	if explosive_time_left <= 0 or not is_instance_valid(target):
+		return
+	var centre := target.global_position
+	if target.has_method("get_body_centre"):
+		centre = target.call("get_body_centre")
+	var splash := maxi(int(damage * explosive_damage_fraction), 1)
+
+	# Ground enemies are in "enemies", flying ones (and bosses) in "flying_enemies"
+	var others := get_tree().get_nodes_in_group("enemies")
+	others.append_array(get_tree().get_nodes_in_group("flying_enemies"))
+	for enemy in others:
+		if enemy == target or not enemy.visible or enemy.get("is_dead"):
+			continue  # pooled enemies are hidden
+		if not enemy.has_method("take_damage"):
+			continue
+		var body_position: Vector2 = enemy.global_position
+		if enemy.has_method("get_body_centre"):
+			body_position = enemy.call("get_body_centre")
+		if centre.distance_to(body_position) <= explosive_radius:
+			Players.last_hitter = player_id
+			enemy.call("take_damage", splash)
+
+	# Looks: the rewind explosion, smaller and orange (its ring shows the area)
+	Audio.play("explosion")  # limited in Audio, so fast hits don't stack
+	if rewind_explosion_scene != null:
+		var explosion := rewind_explosion_scene.instantiate() as Node2D
+		explosion.set("radius", explosive_radius)
+		explosion.modulate = explosive_color
+		get_parent().add_child(explosion)
+		explosion.global_position = centre
+
+
 ## Saves the sword aura's colours, and makes the red ones for Blood hunt.
 func prepare_aura_colors() -> void:
 	aura_glow_color = (sword_aura.get_node("Glow") as Sprite2D).modulate
@@ -921,6 +976,7 @@ func update_buff_hud() -> void:
 	update_buff_bar(shield_bar, shield_hits, shield_max_hits, true)
 	update_buff_bar(piercing_bar, piercing_time_left, buff_duration, form == "Ranged")
 	update_buff_bar(blood_hunt_bar, blood_hunt_time_left, buff_duration, form == "Melee")
+	update_buff_bar(explosive_bar, explosive_time_left, buff_duration, true)
 
 
 func update_buff_bar(bar: ProgressBar, value: float, max_value: float, useful: bool) -> void:
@@ -950,6 +1006,7 @@ func rewind_explosion(centre: Vector2) -> void:
 			body_position = enemy.call("get_body_centre")
 		if centre.distance_to(body_position) <= rewind_radius:
 			Players.last_hitter = player_id
+			Players.last_hit_melee = false
 			enemy.call("take_damage", rewind_damage)
 
 	if rewind_explosion_scene != null:

@@ -6,6 +6,7 @@
 [node name="AirSpawner" type="Node2D"]
 script = ExtResource("1_spawner")
 enemy_scenes = Array[PackedScene]([ExtResource("2_sentinel")])
+is_air = true
 max_alive = 1
 spawn_interval = 6.0
 

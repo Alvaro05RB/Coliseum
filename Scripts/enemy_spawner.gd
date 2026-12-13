@@ -16,7 +16,11 @@ extends Node2D
 ## enemy it summoned is gone (so no enemy disappears in the middle of a fight).
 
 ## Enemies this spawner can create (one is picked at random each time).
+## Only used without a RunManager: normally the current phase decides
+## (RunManager.get_enemy_pool).
 @export var enemy_scenes: Array[PackedScene] = []
+## Air spawners summon the phase's air enemies, the rest its ground enemies.
+@export var is_air: bool = false
 ## Max enemies of EACH type this spawner creates (grows if max alive grows).
 @export var pool_size: int = 3
 ## Max enemies from this spawner alive at the same time (at the start of
@@ -84,9 +88,23 @@ func get_current_max_alive() -> int:
 
 ## True if another enemy can be summoned now.
 func has_room() -> bool:
-	if enemy_scenes.is_empty() or is_boss_fight():
-		return false  # no new enemies until the boss is dead
-	return active_enemies.size() < get_current_max_alive()
+	if get_pool().is_empty() or not run_allows_spawning():
+		return false  # e.g. no new enemies until the boss is dead
+	if active_enemies.size() >= get_current_max_alive():
+		return false
+	# The whole arena also has a limit (all spawners together)
+	var run := get_run()
+	return run == null or run.call("has_arena_room", self)
+
+
+## Enemies that can be summoned now: the current phase's (or enemy_scenes).
+func get_pool() -> Array:
+	var run := get_run()
+	if run == null:
+		return enemy_scenes
+	# Leave out the types that already reached their cap in the arena
+	return (run.call("get_enemy_pool", is_air) as Array).filter(
+		func(scene: PackedScene) -> bool: return not run.call("is_enemy_capped", scene))
 
 
 ## Plays the summon effect, waits, then the enemy appears (fading in).
@@ -127,13 +145,14 @@ func spawn_enemy() -> Node2D:
 	if not has_room():
 		return null
 
-	var scene: PackedScene = enemy_scenes.pick_random()
+	var scene: PackedScene = get_pool().pick_random()
 	var enemy := get_from_pool(scene)
 	if enemy == null:
 		return null
 
 	enemy.position = Vector2.ZERO  # right on the spawner
 	set_enemy_active(enemy, true)
+	apply_hp_multiplier(enemy)
 	# Enemies with a reset function (like the Orbital Sentinel) get reset
 	if enemy.has_method("reset_enemy"):
 		enemy.call("reset_enemy")
@@ -156,6 +175,32 @@ func release(enemy: Node2D) -> void:
 func release_all() -> void:
 	for enemy in active_enemies.duplicate():
 		release(enemy)
+
+
+## Removes every active enemy with a burst (no points). Used when a boss comes.
+func wipe(effect_scene: PackedScene) -> void:
+	for enemy in active_enemies.duplicate():
+		if effect_scene != null:
+			var effect := effect_scene.instantiate() as Node2D
+			get_tree().current_scene.add_child(effect)
+			effect.global_position = enemy.global_position + effect_offset
+			effect.modulate = Color(1.0, 0.4, 0.6)
+			effect.scale = Vector2(2.0, 2.0)
+		release(enemy)
+
+
+## Enemies get more HP in endless mode. The original max_hp is remembered the
+## first time, so reusing an enemy from the pool doesn't stack the multiplier.
+func apply_hp_multiplier(enemy: Node2D) -> void:
+	if enemy.get("max_hp") == null:
+		return
+	if not enemy.has_meta("base_hp"):
+		enemy.set_meta("base_hp", enemy.get("max_hp"))
+	var multiplier := 1.0
+	var run := get_run()
+	if run != null:
+		multiplier = run.call("get_enemy_hp_multiplier")
+	enemy.set("max_hp", int(round(int(enemy.get_meta("base_hp")) * multiplier)))
 
 
 ## Called by the coliseum when this spawner is being moved somewhere else.
@@ -204,9 +249,14 @@ func set_enemy_active(enemy: Node2D, active: bool) -> void:
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 
 
-## True while the boss is alive (the RunManager, in the "run" group, knows).
-func is_boss_fight() -> bool:
+## False during boss fights and the breather between phases
+## (the RunManager, in the "run" group, knows).
+func run_allows_spawning() -> bool:
+	var run := get_run()
+	return run == null or run.call("can_spawn")
+
+
+func get_run() -> Node:
 	if not is_inside_tree():
-		return false
-	var run := get_tree().get_first_node_in_group("run")
-	return run != null and run.get("boss_active")
+		return null
+	return get_tree().get_first_node_in_group("run")

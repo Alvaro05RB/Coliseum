@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/boss_apex.gd" id="1_apex"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(110, 200)
+
+[node name="Apex" type="CharacterBody2D"]
+z_index = 2
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_apex")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -100)
+shape = SubResource("RectangleShape2D_body")

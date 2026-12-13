@@ -21,6 +21,9 @@ const CONFIG_PATH := "user://players.cfg"
 static var count: int = 2
 static var names: Dictionary = {1: "P1", 2: "P2"}
 static var last_hitter: int = 1
+## True if the last hit was a melee one (sword or Melee dash): some bosses
+## take bonus damage from it, so the riskier form pays off.
+static var last_hit_melee: bool = false
 static var menu_done: bool = false
 static var labels: Dictionary = {}
 static var loaded: bool = false

@@ -9,20 +9,23 @@ extends Area2D
 ##   first_aid   - First aid: heals 25% of max HP
 ##   piercing    - Piercing shots: Ranged bolts go through every enemy (10 s)
 ##   blood_hunt  - Blood hunt: Melee heals 50% of the damage done (10 s)
+##   explosive   - Explosive hits: Melee and Ranged hits explode, hurting
+##                 the enemies around the target (10 s)
 
-@export_enum("shield", "first_aid", "piercing", "blood_hunt") var kind: String = "first_aid"
+@export_enum("shield", "first_aid", "piercing", "blood_hunt", "explosive") var kind: String = "first_aid"
 ## Seconds it stays on the map if nobody takes it.
 @export var lifetime: float = 20.0
 @export var pickup_effect_scene: PackedScene = preload("res://Scenes/projectile_impact.tscn")
 
 ## Position of each icon in Sprites/power_ups.png (64 x 64 each).
-const ICON_INDEX := {"shield": 0, "first_aid": 1, "piercing": 2, "blood_hunt": 3}
+const ICON_INDEX := {"shield": 0, "first_aid": 1, "piercing": 2, "blood_hunt": 3, "explosive": 4}
 ## Glow / sparkle colour of each kind.
 const COLORS := {
 	"shield": Color(0.35, 0.6, 1.0),
 	"first_aid": Color(0.4, 1.0, 0.5),
 	"piercing": Color(0.3, 0.9, 1.0),
 	"blood_hunt": Color(1.0, 0.2, 0.25),
+	"explosive": Color(1.0, 0.55, 0.15),
 }
 
 @onready var icon: Sprite2D = $Icon
