@@ -9,6 +9,9 @@ const COL_DARK := Color("#2B3442")
 const COL_NEON := Color("#00E5FF")
 const COL_CORE := Color("#D0FCFF")
 const COL_ALERT := Color("#FF3B5C")
+const COL_SHADOW := Color("#A855F7")
+const COL_SHADOW_CORE := Color("#E9D5FF")
+const MELEE_SLAM_OFFSET := Vector2(110.0, -64.0)
 
 enum State {
 	INTRO,
@@ -44,7 +47,9 @@ enum State {
 @export var approach_duration_p1: float = 0.45
 @export var approach_duration_p2: float = 0.30
 @export var approach_duration_p3: float = 0.25
-@export var attacks_before_overheat: int = 4
+@export var attacks_before_overheat: int = 6
+@export var overheat_chance: float = 0.45
+@export var overheat_cooldown: float = 16.0
 
 @export_group("Whirlwind")
 @export var whirlwind_windup: float = 0.42
@@ -68,6 +73,7 @@ enum State {
 @export var melee_chain_windup: float = 0.38
 @export var melee_f3_chain_windup: float = 0.26
 @export var melee_damage: int = 165  # below THE APEX (phase 5, peak 180)
+@export var melee_slam_radius: float = 165.0
 @export var ground_wave_speed: float = 460.0
 @export var ground_wave_damage: int = 95
 
@@ -82,7 +88,7 @@ enum State {
 @export var thor_leap_flight_time_p2: float = 0.48
 @export var thor_damage: int = 155
 @export var thor_slam_damage: int = 170
-@export var phantom_hammer_speed: float = 800.0
+@export var phantom_hammer_speed: float = 560.0
 @export var phantom_hammer_damage: int = 100
 @export var cable_shock_damage: int = 80
 
@@ -116,6 +122,8 @@ var state_timer: float = 0.0
 var attacks_since_overheat: int = 0
 var last_attack: String = ""
 var thor_cooldown_left: float = 0.0
+var overheat_cd_left: float = 0.0
+var jump_cd: float = 0.0
 var contact_hit_cd: float = 0.0
 var hammer_hit_cd: float = 0.0
 var cable_hit_cds: Dictionary = {}
@@ -299,6 +307,8 @@ func _physics_process(delta: float) -> void:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 
 	thor_cooldown_left = maxf(thor_cooldown_left - delta, 0.0)
+	overheat_cd_left = maxf(overheat_cd_left - delta, 0.0)
+	jump_cd = maxf(jump_cd - delta, 0.0)
 	contact_hit_cd = maxf(contact_hit_cd - delta, 0.0)
 	hammer_hit_cd = maxf(hammer_hit_cd - delta, 0.0)
 	drift_spark_cd = maxf(drift_spark_cd - delta, 0.0)
@@ -417,6 +427,10 @@ func _update_phase2_hazards(delta: float) -> void:
 		ph["life"] = float(ph["life"]) - delta
 		var pos: Vector2 = ph["pos"]
 		var vel: Vector2 = ph["vel"]
+		var trail: Array = ph["trail"]
+		trail.append({"pos": pos, "rot": float(ph["rot"])})
+		if trail.size() > 6:
+			trail.remove_at(0)
 		pos += vel * delta
 		ph["pos"] = pos
 		ph["rot"] = float(ph["rot"]) + 24.0 * delta
@@ -431,7 +445,7 @@ func _update_phase2_hazards(delta: float) -> void:
 			var pid := p.get_instance_id()
 			if hit_ids.has(pid):
 				continue
-			if p.global_position.distance_to(pos) <= 34.0:
+			if p.global_position.distance_to(pos) <= 38.0:
 				hit_ids.append(pid)
 				p.call("take_damage", phantom_hammer_damage)
 
@@ -486,9 +500,11 @@ func _spawn_phantom_hammer() -> void:
 		"pos": hammer_world_pos,
 		"vel": dir * phantom_hammer_speed,
 		"rot": 0.0,
-		"life": 1.1,
+		"life": 1.7,
 		"hit_ids": [],
+		"trail": [],
 	})
+	_spawn_spark_burst(hammer_world_pos, 10, COL_SHADOW, Vector2(90.0, 240.0))
 	Audio.play("dash")
 
 
@@ -537,24 +553,35 @@ func _process_approach(delta: float) -> void:
 	_face_player()
 	var base_spd := walk_speed_p3 if phase3 else (walk_speed_p2 if phase2 else walk_speed_p1)
 	if player != null and not player.is_dead:
-		var dx := absf(player.global_position.x - global_position.x)
+		var dx_signed := player.global_position.x - global_position.x
+		var dx := absf(dx_signed)
+		var dy := global_position.y - player.global_position.y
 		var spd := base_spd * 1.35 if dx > 280.0 else base_spd
-		if dx > 96.0:
+		if is_on_floor() and dy > 64.0 and dx <= 520.0 and jump_cd <= 0.0:
+			var g := maxf(get_gravity().y, 980.0)
+			velocity.y = clampf(-sqrt(2.0 * g * (dy + 96.0)), -980.0, -600.0)
+			velocity.x = clampf(dx_signed * 1.5, -480.0, 480.0)
+			jump_cd = 0.90
+			Audio.play("dash")
+			_spawn_spark_burst(global_position + Vector2(0.0, -8.0), 8, COL_NEON)
+			_play_anim("thor_leap")
+		elif dx > 96.0:
 			if is_on_floor() and (is_on_wall() or not _can_step_dir(facing)):
-				velocity.y = -580.0
-				velocity.x = float(facing) * maxf(spd * 1.45, 260.0)
+				velocity.y = -700.0
+				velocity.x = float(facing) * maxf(spd * 1.5, 290.0)
+				jump_cd = 0.65
 				_play_anim("thor_leap")
 			elif is_on_floor():
 				velocity.x = float(facing) * spd
 				_play_anim("walk")
 			else:
-				velocity.x = float(facing) * maxf(spd * 1.35, 220.0)
+				velocity.x = move_toward(velocity.x, float(facing) * maxf(spd * 1.4, 280.0), 600.0 * delta)
 			if phase3 and afterimage_cd <= 0.0:
 				afterimage_cd = 0.11
 				_spawn_afterimage(Color(1.0, 0.23, 0.36, 0.45))
 		else:
-			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 			if is_on_floor():
+				velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 				_play_anim("idle")
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
@@ -578,9 +605,12 @@ func _process_approach(delta: float) -> void:
 
 
 func _pick_next_attack(player_pos: Vector2) -> String:
-	if attacks_since_overheat >= attacks_before_overheat:
-		attacks_since_overheat = 0
-		return "OVERHEAT"
+	if attacks_since_overheat >= attacks_before_overheat and overheat_cd_left <= 0.0:
+		if randf() <= overheat_chance:
+			attacks_since_overheat = 0
+			overheat_cd_left = overheat_cooldown
+			return "OVERHEAT"
+		attacks_since_overheat = maxi(attacks_before_overheat - 3, 0)
 	var dx: float = absf(player_pos.x - global_position.x)
 	var dy: float = global_position.y - player_pos.y
 	var pool: Array[String] = []
@@ -750,7 +780,7 @@ func _process_magnet_pull(delta: float) -> void:
 		if player != null and not player.is_dead:
 			var dist := global_position.distance_to(player.global_position)
 			var dy := absf(global_position.y - player.global_position.y)
-			if dist <= 185.0 and dy <= 95.0:
+			if dist <= 265.0 and dy <= 120.0:
 				_enter_melee_slam(melee_windup)
 				return
 			if thor_cooldown_left <= 0.0 and last_attack != "THOR_THROW":
@@ -819,16 +849,16 @@ func _process_melee_slam(delta: float) -> void:
 		melee_fx_alpha = 1.0
 		Audio.play("boss_slam")
 		_trigger_camera_shake(8.0, 0.22)
-		var hit_center := global_position + Vector2(facing * 92.0, -56.0)
-		_damage_players_in_radius(hit_center, 115.0, melee_damage, false)
-		_spawn_spark_burst(global_position + Vector2(facing * 92.0, -8.0), 12, COL_ALERT)
-		_spawn_fx(hit_center, COL_ALERT, 1.8)
+		var hit_center := global_position + Vector2(facing * MELEE_SLAM_OFFSET.x, MELEE_SLAM_OFFSET.y)
+		_damage_players_in_radius(hit_center, melee_slam_radius, melee_damage, false)
+		_spawn_spark_burst(global_position + Vector2(facing * MELEE_SLAM_OFFSET.x, -8.0), 16, COL_ALERT)
+		_spawn_fx(hit_center, COL_ALERT, 2.3)
 		_spawn_ground_waves(global_position + Vector2(facing * 64.0, 0.0))
 	if state_timer <= 0.0:
 		if phase3 and not melee_chained_in_cycle and player != null and not player.is_dead:
 			var dist := global_position.distance_to(player.global_position)
 			var dy := absf(global_position.y - player.global_position.y)
-			if dist <= 210.0 and dy <= 95.0:
+			if dist <= 265.0 and dy <= 120.0:
 				melee_chained_in_cycle = true
 				_enter_melee_slam(melee_f3_chain_windup)
 				return
@@ -851,7 +881,16 @@ func _enter_thor_throw() -> void:
 	var dir := Vector2(facing, 0.0)
 	thor_target_pos = hammer_world_pos + Vector2(facing * 520.0, 0.0)
 	if player != null and not player.is_dead:
-		thor_target_pos = player.global_position
+		var spd_est := thor_throw_speed_p2 if phase2 else thor_throw_speed_p1
+		var dist_est := hammer_world_pos.distance_to(player.global_position)
+		var lead_t := clampf(dist_est / maxf(spd_est, 1.0), 0.0, 0.45)
+		var lead := Vector2.ZERO
+		if not player.get("is_dashing"):
+			var pv = player.get("velocity")
+			if pv is Vector2:
+				lead = (pv * lead_t * 0.55).limit_length(140.0)
+		var aim_offset := Vector2(0.0, -40.0) if (global_position.y - player.global_position.y) > 40.0 else Vector2.ZERO
+		thor_target_pos = player.global_position + lead + aim_offset
 		dir = (thor_target_pos - hammer_world_pos).normalized()
 	var spd := thor_throw_speed_p2 if phase2 else thor_throw_speed_p1
 	hammer_vel = dir * spd
@@ -923,11 +962,16 @@ func _enter_thor_leap() -> void:
 	var g := maxf(get_gravity().y, 980.0)
 	var dx_jump := landing_pos.x - global_position.x
 	var dy_jump := landing_pos.y - global_position.y
-	if dy_jump < -40.0:
-		flight_t += 0.14
-		state_timer = flight_t + 0.55
-	velocity.x = clampf(dx_jump / flight_t, -920.0, 920.0)
-	velocity.y = clampf((dy_jump - 0.5 * g * flight_t * flight_t) / flight_t, -1080.0, -480.0)
+	if dy_jump < -30.0:
+		flight_t += 0.18
+		state_timer = flight_t + 0.65
+		var climb := (global_position.y - landing_pos.y) + 104.0
+		var vy_climb := -sqrt(2.0 * g * maxf(climb, 140.0))
+		var vy_arc := (dy_jump - 0.5 * g * flight_t * flight_t) / flight_t
+		velocity.y = clampf(minf(vy_arc, vy_climb), -1280.0, -580.0)
+	else:
+		velocity.y = clampf((dy_jump - 0.5 * g * flight_t * flight_t) / flight_t, -1080.0, -520.0)
+	velocity.x = clampf(dx_jump / flight_t, -1050.0, 1050.0)
 	Audio.play("dash")
 	_spawn_spark_burst(global_position + Vector2(-facing * 24.0, -64.0), 10, COL_NEON)
 	_set_state_label("THOR_LEAP")
@@ -962,7 +1006,7 @@ func _process_thor_leap(delta: float) -> void:
 		cable_line.visible = false
 		hammer_node.rotation = 0.0
 		Audio.play("sword_hit")
-	if is_on_wall():
+	if is_on_wall() and velocity.y >= 0.0:
 		velocity.x *= 0.25
 	if state_timer <= 0.0:
 		_finish_thor_leap_landing()
@@ -986,7 +1030,7 @@ func _finish_thor_leap_landing() -> void:
 		var dist := global_position.distance_to(player.global_position)
 		var dy := absf(global_position.y - player.global_position.y)
 		var chain_prob := 0.85 if phase2 else 0.55
-		if dist <= 165.0 and dy <= 85.0 and randf() <= chain_prob:
+		if dist <= 220.0 and dy <= 105.0 and randf() <= chain_prob:
 			attacks_since_overheat += 1
 			last_attack = "MELEE_SLAM"
 			_enter_melee_slam(melee_chain_windup)
@@ -1156,10 +1200,10 @@ func take_damage(amount: int) -> void:
 	if hp == 0:
 		die()
 		return
-	if not phase2 and hp <= int(max_hp * 0.55):
+	if not phase2 and hp <= int(max_hp * 0.75):
 		_enter_phase2_shift()
 		return
-	if not phase3 and hp <= int(max_hp * 0.25):
+	if not phase3 and hp <= int(max_hp * 0.40):
 		_enter_phase3_shift()
 		return
 	Audio.play("enemy_hit")
@@ -1233,11 +1277,11 @@ func _draw() -> void:
 				draw_arc(Vector2(0, -82), float(w["radius"]), 0.0, TAU, 40, m_col, 4.0)
 	if state == State.MELEE_SLAM and not melee_fired:
 		var prog := clampf(1.0 - maxf(state_timer - 0.35, 0.0) / maxf(current_melee_windup, 0.01), 0.0, 1.0)
-		var cx := 92.0 * facing
-		draw_line(Vector2(cx - 115.0, -4.0), Vector2(cx + 115.0, -4.0), Color(1, 0.23, 0.36, 0.35 + 0.55 * prog), 6.0)
-		draw_arc(Vector2(cx, -56.0), 115.0 * prog, 0.0, TAU, 32, Color(1, 0.23, 0.36, 0.65), 3.0)
+		var cx := MELEE_SLAM_OFFSET.x * facing
+		draw_line(Vector2(cx - melee_slam_radius, -4.0), Vector2(cx + melee_slam_radius, -4.0), Color(1, 0.23, 0.36, 0.35 + 0.55 * prog), 6.0)
+		draw_arc(Vector2(cx, MELEE_SLAM_OFFSET.y), melee_slam_radius * prog, 0.0, TAU, 36, Color(1, 0.23, 0.36, 0.7), 3.5)
 	if melee_fx_alpha > 0.0:
-		draw_circle(Vector2(92.0 * facing, -56), 115.0, Color(1, 0.23, 0.36, melee_fx_alpha * 0.45))
+		draw_circle(Vector2(MELEE_SLAM_OFFSET.x * facing, MELEE_SLAM_OFFSET.y), melee_slam_radius, Color(1, 0.23, 0.36, melee_fx_alpha * 0.45))
 	if state == State.THOR_HOLD and hammer_detached:
 		var p_hand := Vector2(facing * 52.0, -86.0)
 		var p_ham := to_local(hammer_world_pos)
@@ -1267,10 +1311,21 @@ func _draw() -> void:
 		draw_colored_polygon(pts, Color(wave_col.r, wave_col.g, wave_col.b, 0.78))
 		draw_polyline(pts, COL_CORE, 2.5)
 
-	var ghost_col := Color(1.0, 0.23, 0.36, 0.72) if phase3 else Color(0.0, 0.9, 1.0, 0.65)
+	var ghost_col := Color(0.92, 0.28, 1.0, 0.95) if phase3 else Color(0.75, 0.35, 1.0, 0.92)
+	var aura_col := Color(0.85, 0.22, 1.0, 0.34) if phase3 else Color(0.66, 0.33, 0.97, 0.32)
 	for ph in phantom_hammers:
+		var trail: Array = ph["trail"]
+		for t_idx in range(trail.size()):
+			var tp: Dictionary = trail[t_idx]
+			var t_alpha := (float(t_idx + 1) / float(maxi(trail.size(), 1))) * 0.35
+			var t_lp := to_local(tp["pos"])
+			draw_set_transform(t_lp, float(tp["rot"]), Vector2(0.62, 0.62))
+			draw_texture(HAMMER_TEX, -HAMMER_TEX.get_size() * 0.5, Color(COL_SHADOW.r, COL_SHADOW.g, COL_SHADOW.b, t_alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var lp := to_local(ph["pos"])
-		draw_set_transform(lp, float(ph["rot"]), Vector2(0.65, 0.65))
+		draw_circle(lp, 44.0, aura_col)
+		draw_arc(lp, 44.0, 0.0, TAU, 28, Color(COL_SHADOW_CORE.r, COL_SHADOW_CORE.g, COL_SHADOW_CORE.b, 0.78), 3.0)
+		draw_set_transform(lp, float(ph["rot"]), Vector2(0.72, 0.72))
 		draw_texture(HAMMER_TEX, -HAMMER_TEX.get_size() * 0.5, ghost_col)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
