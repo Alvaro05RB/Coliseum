@@ -130,37 +130,69 @@ region = Rect2(768, 0, 128, 128)
 atlas = ExtResource("1_6wh7k")
 region = Rect2(896, 0, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_fgvsc"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_6wh7k"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(0, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_fnggn"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_fgvsc"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(128, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_cnddj"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_fnggn"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(256, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_wlynm"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_cnddj"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(384, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_4ejha"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_wlynm"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(512, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_0tx2l"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_4ejha"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(640, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_fn4tr"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_0tx2l"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(768, 640, 128, 128)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_sfbr6"]
+[sub_resource type="AtlasTexture" id="AtlasTexture_fn4tr"]
 atlas = ExtResource("1_6wh7k")
 region = Rect2(896, 640, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sfbr6"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(0, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_10ab2"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(128, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_paw84"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(256, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ba2kx"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(384, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_83p78"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(512, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dysil"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(640, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_s38yi"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(768, 768, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fwfis"]
+atlas = ExtResource("1_6wh7k")
+region = Rect2(896, 768, 128, 128)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_od6ks"]
 atlas = ExtResource("1_6wh7k")
@@ -314,6 +346,9 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_6wh7k")
+}, {
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_fgvsc")
 }, {
 "duration": 1.0,
@@ -333,13 +368,39 @@ animations = [{
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_fn4tr")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_sfbr6")
 }],
 "loop": 0,
 "name": &"jump",
 "speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sfbr6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_10ab2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_paw84")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ba2kx")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_83p78")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dysil")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_s38yi")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fwfis")
+}],
+"loop": 1,
+"name": &"punch",
+"speed": 5.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -393,8 +454,8 @@ texture_filter = 1
 position = Vector2(0, -46)
 scale = Vector2(2, 2)
 sprite_frames = SubResource("SpriteFrames_luis")
-animation = &"idle"
-frame_progress = 0.16050342
+animation = &"punch"
+frame_progress = 0.037070468
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1738888723]
 position = Vector2(13, -44)
