@@ -55,6 +55,8 @@ extends CharacterBody2D
 @export var attack_hit_frame: int = 5
 ## Distance from the player's centre to the sword hitbox.
 @export var hitbox_offset: float = 75.0
+## Enemy shots this close (pixels) to the sword hitbox are parried (sent back).
+@export var parry_reach: float = 95.0
 
 ## Distance in pixels from the player's origin to his feet.
 @export var feet_offset: float = 60.0
@@ -347,7 +349,7 @@ func _on_animation_finished() -> void:
 		is_hurt = false
 	elif is_playing_action("Die"):
 		# Wait a moment and restart the level
-		await get_tree().create_timer(1.5).timeout
+		await get_tree().create_timer(1.5, false).timeout  # waits while paused
 		if not is_inside_tree():
 			return
 		if Players.all_dead(get_tree()):
@@ -587,6 +589,15 @@ func hit_enemies() -> void:
 			blood_hunt_lifesteal(attack_damage)
 			explosive_hit(body, attack_damage)
 			Audio.play("sword_hit")  # limited in Audio, so many hits = one clang
+	parry_shots()
+
+
+## Enemy shots that can be hit back with the sword (the Rail Sniper's slug):
+## the swing sends the ones close to the sword back at the enemies.
+func parry_shots() -> void:
+	for shot in get_tree().get_nodes_in_group("parryable"):
+		if shot.global_position.distance_to(sword_hitbox.global_position) <= parry_reach:
+			shot.call("parry", self)
 
 
 # ---------------------------------------------------------------------------
@@ -1034,5 +1045,5 @@ func spawn_flash(where: Vector2) -> void:
 
 # Debug key to test the HP bar
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and player_id == 1:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F4 and player_id == 1 and OS.is_debug_build():
 		take_damage(100)

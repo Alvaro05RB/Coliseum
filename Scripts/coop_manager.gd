@@ -33,6 +33,9 @@ func _ready() -> void:
 		build_second_player(p1)
 	if not Players.menu_done:
 		show_menu()
+	else:
+		# A reload can come from a paused tree; never start a run frozen
+		get_tree().paused = false
 
 
 func create_score_labels(hud: CanvasLayer) -> void:

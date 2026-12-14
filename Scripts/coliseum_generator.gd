@@ -81,7 +81,7 @@ const AIR_SPAWNER_TILE := Vector2i(3, 1)
 
 @export_group("Testing")
 @export var max_attempts: int = 10
-@export var show_debug: bool = true
+@export var show_debug: bool = false  # F3 toggles it (debug builds only)
 
 @export_group("Player")
 ## Player to move to the spawn point after generating.
@@ -148,7 +148,7 @@ func choose_theme() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_F3:
+		if event.keycode == KEY_F3 and OS.is_debug_build():
 			show_debug = not show_debug
 			queue_redraw()
 
@@ -625,7 +625,8 @@ func spawn_power_up() -> void:
 	# Spots already taken by other power-ups
 	var taken: Array = []
 	for other in power_ups.get_children():
-		taken.append(world_to_cell(other.global_position + Vector2(0, 36)))
+		# They float 36 px above the cell bottom: +30 lands back inside the same cell
+		taken.append(world_to_cell(other.global_position + Vector2(0, 30)))
 
 	var candidates: Array = []
 	for cell in reachable:

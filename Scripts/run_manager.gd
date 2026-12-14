@@ -67,6 +67,9 @@ extends Node
 @export var enemy_caps: Dictionary[PackedScene, int] = {
 	preload("res://Scenes/enemy_lizard.tscn"): 3,
 	preload("res://Scenes/enemy_ninja.tscn"): 3,
+	preload("res://Scenes/enemy_rail_sniper.tscn"): 3,
+	preload("res://Scenes/enemy_aegis_drone.tscn"): 2,  # walls of shields
+	preload("res://Scenes/Phase4_Enemy2.tscn"): 3,
 }
 @export var enemy_cap_coop_extra: int = 1
 
@@ -296,15 +299,23 @@ func get_phase_boss(index: int) -> Array:
 	var phase: WavePhase = phases[index] if index < phases.size() else null
 	if phase == null:
 		return [default_boss_scene, "THE OVERSEER"]
-	var scene := phase.boss_scene if phase.boss_scene != null else default_boss_scene
-	return [scene, phase.boss_name]
+	if phase.boss_scene == null:
+		# No boss of its own yet: The Overseer stands in, under its real name
+		return [default_boss_scene, "THE OVERSEER"]
+	return [phase.boss_scene, phase.boss_name]
 
 
-## Every phase's boss, for endless mode.
+## Every phase's boss, for endless mode (each boss scene only once, so a
+## phase without its own boss doesn't make The Overseer twice as likely).
 func get_all_bosses() -> Array:
 	var result: Array = []
+	var seen: Array = []
 	for i in phases.size():
-		result.append(get_phase_boss(i))
+		var pick := get_phase_boss(i)
+		if seen.has(pick[0]):
+			continue
+		seen.append(pick[0])
+		result.append(pick)
 	if result.is_empty():
 		result.append([default_boss_scene, "THE OVERSEER"])
 	return result
@@ -359,7 +370,9 @@ func wipe_mobs() -> void:
 			if spawner.has_method("wipe"):
 				spawner.call("wipe", wipe_effect_scene)
 	for projectile in get_tree().get_nodes_in_group("projectiles"):
-		if projectile.get("collision_mask") & 2:  # it hurts players
+		# Hurts players (a hazard with no collision mask counts as an enemy one)
+		var mask = projectile.get("collision_mask")
+		if (mask == null or int(mask) & 2) and projectile.has_method("explode"):
 			projectile.call("explode")
 
 

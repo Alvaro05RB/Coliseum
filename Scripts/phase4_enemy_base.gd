@@ -175,6 +175,9 @@ func _update_visual_fx(delta: float) -> void:
 func take_damage(amount: int) -> void:
 	if is_dead:
 		return
+	amount = absorb_with_shield(amount)  # Aegis Drone shield (endless mix)
+	if amount <= 0:
+		return
 	hp = maxi(hp - amount, 0)
 	update_hp_bar()
 	flash_timer = 0.16

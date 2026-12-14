@@ -1,11 +1,18 @@
 [gd_resource type="Resource" script_class="WavePhase" format=3]
 
 [ext_resource type="Script" path="res://Scripts/wave_phase.gd" id="1_phase"]
+[ext_resource type="PackedScene" path="res://Scenes/enemy_rail_sniper.tscn" id="2_sniper"]
+[ext_resource type="PackedScene" path="res://Scenes/enemy_cyber_lancer.tscn" id="3_lancer"]
+[ext_resource type="PackedScene" path="res://Scenes/enemy_aegis_drone.tscn" id="4_drone"]
+[ext_resource type="PackedScene" path="res://Scenes/boss_inferno_rider.tscn" id="5_boss"]
 
 [resource]
 script = ExtResource("1_phase")
 phase_name = "PHASE 2"
-boss_name = "BOSS 2"
+ground_enemies = Array[PackedScene]([ExtResource("2_sniper"), ExtResource("3_lancer")])
+air_enemies = Array[PackedScene]([ExtResource("4_drone")])
+boss_scene = ExtResource("5_boss")
+boss_name = "INFERNO RIDER"
 duration = 60.0
 start_spawn_speed = 1.1
 peak_spawn_speed = 1.4

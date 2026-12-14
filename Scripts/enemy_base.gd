@@ -458,6 +458,9 @@ func _on_animation_finished() -> void:
 func take_damage(amount: int) -> void:
 	if is_dead:
 		return
+	amount = absorb_with_shield(amount)
+	if amount <= 0:
+		return  # an Aegis shield took the whole hit
 	hp = maxi(hp - amount, 0)
 	update_hp_bar()
 
@@ -472,6 +475,21 @@ func take_damage(amount: int) -> void:
 		play_hit()
 	# else: he has flinched too many times in a row, so this hit doesn't
 	# interrupt him (he can finish his attack even if the player spams)
+
+
+## Aegis shield (put on him by an Aegis Drone, phase 2): it soaks up damage
+## first. Returns the damage that gets through (all of it without a shield).
+func absorb_with_shield(amount: int) -> int:
+	var shield := get_node_or_null("AegisShield")
+	if shield == null or shield.is_queued_for_deletion():
+		return amount
+	return shield.call("absorb", amount)
+
+
+## True if he already has a working Aegis shield.
+func has_shield() -> bool:
+	var shield := get_node_or_null("AegisShield")
+	return shield != null and not shield.is_queued_for_deletion() and shield.call("is_active")
 
 
 ## Short flinch. It interrupts his attack (so the player can stop an attack

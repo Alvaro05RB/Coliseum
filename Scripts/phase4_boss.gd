@@ -56,7 +56,7 @@ enum State {
 @export var whirlwind_duration: float = 3.2
 @export var whirlwind_deflect_speed: float = 150.0
 @export var whirlwind_wall_stun_speed: float = 260.0
-@export var whirlwind_damage: int = 160
+@export var whirlwind_damage: int = 145  # below THE APEX (phase 5, peak 180)
 @export var wall_stun_time: float = 1.0
 
 @export_group("Magnet & Melee")
@@ -67,7 +67,7 @@ enum State {
 @export var melee_windup: float = 0.45
 @export var melee_chain_windup: float = 0.38
 @export var melee_f3_chain_windup: float = 0.26
-@export var melee_damage: int = 190
+@export var melee_damage: int = 165  # below THE APEX (phase 5, peak 180)
 @export var ground_wave_speed: float = 460.0
 @export var ground_wave_damage: int = 95
 

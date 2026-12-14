@@ -14,6 +14,15 @@ var phase: String = "warn"
 var drone_pos := Vector2.ZERO
 
 
+func _ready() -> void:
+	add_to_group("projectiles")  # the RunManager clears it when a boss comes
+
+
+## Called by the RunManager's wipe: vanishes without detonating.
+func explode() -> void:
+	queue_free()
+
+
 func setup(anchor_pos: Vector2, start_y: float) -> void:
 	target_pos = anchor_pos
 	global_position = anchor_pos
