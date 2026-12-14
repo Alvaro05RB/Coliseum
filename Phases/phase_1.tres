@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://Scripts/wave_phase.gd" id="1_phase"]
 [ext_resource type="PackedScene" uid="uid://cv4hgetfhxqbn" path="res://Scenes/EnemyLuis.tscn" id="2_luis"]
-[ext_resource type="PackedScene" uid="uid://dervlooxdrsox" path="res://Scenes/enemyAdrian.tscn" id="3_adrian"]
+[ext_resource type="PackedScene" path="res://Scenes/enemyAdrian.tscn" id="3_adrian"]
 [ext_resource type="PackedScene" uid="uid://bje7njwu7fb5p" path="res://Scenes/enemy_orbital_sentinel.tscn" id="4_sentinel"]
 [ext_resource type="PackedScene" path="res://Scenes/boss_overseer.tscn" id="5_boss"]
 
