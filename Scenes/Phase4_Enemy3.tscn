@@ -1,0 +1,173 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/phase4_enemy3.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Sprites/Phase4_Enemy3.png" id="2_sheet"]
+
+[sub_resource type="AtlasTexture" id="Atlas_h0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_h1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(256, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_h2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(512, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_h3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(768, 0, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_s0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_s1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(256, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_s2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(512, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_s3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(768, 256, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_hit0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_hit1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(256, 512, 256, 256)
+
+[sub_resource type="AtlasTexture" id="Atlas_hit2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(512, 512, 256, 256)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_e3"]
+animations = [{
+"frames": [{
+"duration": 0.6,
+"texture": SubResource("Atlas_hit0")
+}, {
+"duration": 1.6,
+"texture": SubResource("Atlas_hit1")
+}, {
+"duration": 0.8,
+"texture": SubResource("Atlas_hit2")
+}],
+"loop": false,
+"name": &"hit",
+"speed": 13.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Atlas_h0")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_h1")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_h2")
+}, {
+"duration": 1.1,
+"texture": SubResource("Atlas_h3")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_h2")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_h1")
+}],
+"loop": true,
+"name": &"hover",
+"speed": 11.0
+}, {
+"frames": [{
+"duration": 1.5,
+"texture": SubResource("Atlas_s2")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_s3")
+}],
+"loop": false,
+"name": &"shoot",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 0.7,
+"texture": SubResource("Atlas_s0")
+}, {
+"duration": 1.2,
+"texture": SubResource("Atlas_s1")
+}, {
+"duration": 0.5,
+"texture": SubResource("Atlas_s0")
+}, {
+"duration": 1.5,
+"texture": SubResource("Atlas_s1")
+}],
+"loop": false,
+"name": &"windup",
+"speed": 13.0
+}]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.12, 0.15, 0.2, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0, 0.898, 1, 0.65)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0, 0.898, 1, 0.9)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 26.0
+
+[node name="Phase4_Enemy3" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 0
+script = ExtResource("1_script")
+max_hp = 55
+score_value = 140
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="PlaceholderVisual" type="Node2D" parent="Visual"]
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Visual"]
+scale = Vector2(0.45, 0.45)
+sprite_frames = SubResource("SpriteFrames_e3")
+animation = &"hover"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="Muzzle" type="Marker2D" parent="."]
+position = Vector2(32, 0)
+
+[node name="HPBar" type="ProgressBar" parent="."]
+offset_left = -26.0
+offset_top = -42.0
+offset_right = 26.0
+offset_bottom = -35.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+value = 100.0
+show_percentage = false
+
+[node name="StateLabel" type="Label" parent="."]
+visible = false
+offset_left = -56.0
+offset_top = -60.0
+offset_right = 56.0
+offset_bottom = -42.0
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 11
+text = "HOVER"

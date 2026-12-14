@@ -1,0 +1,343 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Scripts/phase4_boss.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://Sprites/Phase4_Boss.png" id="2_sheet"]
+[ext_resource type="Texture2D" path="res://Sprites/Phase4_Boss_Hammer.png" id="3_hammer"]
+
+[sub_resource type="AtlasTexture" id="Atlas_w0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 0, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_w1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(320, 0, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_w2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(640, 0, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_w3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(960, 0, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_g0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 320, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_g1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(320, 320, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_g2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(640, 320, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_g3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(960, 320, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_g4"]
+atlas = ExtResource("2_sheet")
+region = Rect2(1280, 320, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_g5"]
+atlas = ExtResource("2_sheet")
+region = Rect2(1600, 320, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_m0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 640, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_m1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(320, 640, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_m2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(640, 640, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_m3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(960, 640, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_mag0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 960, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_mag1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(320, 960, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_mag2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(640, 960, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_mag3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(960, 960, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_t0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 1280, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_t1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(320, 1280, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_t2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(640, 1280, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_t3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(960, 1280, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_o0"]
+atlas = ExtResource("2_sheet")
+region = Rect2(0, 1600, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_o1"]
+atlas = ExtResource("2_sheet")
+region = Rect2(320, 1600, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_o2"]
+atlas = ExtResource("2_sheet")
+region = Rect2(640, 1600, 320, 320)
+
+[sub_resource type="AtlasTexture" id="Atlas_o3"]
+atlas = ExtResource("2_sheet")
+region = Rect2(960, 1600, 320, 320)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_boss"]
+animations = [{
+"frames": [{
+"duration": 2.2,
+"texture": SubResource("Atlas_w0")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_w1")
+}, {
+"duration": 1.8,
+"texture": SubResource("Atlas_w0")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_w3")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 4.5
+}, {
+"frames": [{
+"duration": 0.8,
+"texture": SubResource("Atlas_mag0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_mag1")
+}, {
+"duration": 1.2,
+"texture": SubResource("Atlas_mag2")
+}, {
+"duration": 1.3,
+"texture": SubResource("Atlas_mag3")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_mag2")
+}, {
+"duration": 1.3,
+"texture": SubResource("Atlas_mag3")
+}],
+"loop": true,
+"name": &"magnet_pull",
+"speed": 9.0
+}, {
+"frames": [{
+"duration": 1.6,
+"texture": SubResource("Atlas_m0")
+}, {
+"duration": 1.8,
+"texture": SubResource("Atlas_m1")
+}, {
+"duration": 0.6,
+"texture": SubResource("Atlas_m2")
+}, {
+"duration": 2.4,
+"texture": SubResource("Atlas_m3")
+}],
+"loop": false,
+"name": &"melee_slam",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 0.9,
+"texture": SubResource("Atlas_o0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_o1")
+}, {
+"duration": 1.4,
+"texture": SubResource("Atlas_o2")
+}, {
+"duration": 1.4,
+"texture": SubResource("Atlas_o3")
+}, {
+"duration": 1.1,
+"texture": SubResource("Atlas_o2")
+}, {
+"duration": 1.4,
+"texture": SubResource("Atlas_o3")
+}],
+"loop": true,
+"name": &"overheat",
+"speed": 7.5
+}, {
+"frames": [{
+"duration": 1.2,
+"texture": SubResource("Atlas_o0")
+}, {
+"duration": 0.8,
+"texture": SubResource("Atlas_o1")
+}, {
+"duration": 1.3,
+"texture": SubResource("Atlas_o2")
+}, {
+"duration": 0.9,
+"texture": SubResource("Atlas_o1")
+}],
+"loop": true,
+"name": &"stun",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 0.8,
+"texture": SubResource("Atlas_t2")
+}, {
+"duration": 1.6,
+"texture": SubResource("Atlas_t3")
+}],
+"loop": true,
+"name": &"thor_leap",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.2,
+"texture": SubResource("Atlas_t1")
+}, {
+"duration": 0.8,
+"texture": SubResource("Atlas_t0")
+}],
+"loop": true,
+"name": &"thor_return",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 0.7,
+"texture": SubResource("Atlas_t0")
+}, {
+"duration": 1.5,
+"texture": SubResource("Atlas_t1")
+}],
+"loop": false,
+"name": &"thor_throw",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 0.85,
+"texture": SubResource("Atlas_w0")
+}, {
+"duration": 1.25,
+"texture": SubResource("Atlas_w1")
+}, {
+"duration": 0.85,
+"texture": SubResource("Atlas_w2")
+}, {
+"duration": 1.25,
+"texture": SubResource("Atlas_w3")
+}],
+"loop": true,
+"name": &"walk",
+"speed": 7.5
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("Atlas_g0")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_g1")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_g2")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_g3")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_g4")
+}, {
+"duration": 1.0,
+"texture": SubResource("Atlas_g5")
+}],
+"loop": true,
+"name": &"whirlwind",
+"speed": 16.0
+}]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_hammer"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_hammer")
+}],
+"loop": true,
+"name": &"default",
+"speed": 6.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(96, 152)
+
+[node name="Phase4_Boss" type="CharacterBody2D"]
+z_index = 2
+collision_layer = 4
+collision_mask = 1
+script = ExtResource("1_script")
+boss_name = "IRON COLOSSUS"
+
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="PlaceholderVisual" type="Node2D" parent="Visual"]
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Visual"]
+position = Vector2(0, -110)
+scale = Vector2(0.76, 0.76)
+sprite_frames = SubResource("SpriteFrames_boss")
+animation = &"idle"
+
+[node name="Hammer" type="Node2D" parent="."]
+position = Vector2(54, -86)
+
+[node name="Visual" type="Node2D" parent="Hammer"]
+
+[node name="PlaceholderVisual" type="Node2D" parent="Hammer/Visual"]
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Hammer/Visual"]
+scale = Vector2(0.65, 0.65)
+sprite_frames = SubResource("SpriteFrames_hammer")
+animation = &"default"
+
+[node name="CableLine" type="Line2D" parent="."]
+width = 5.0
+default_color = Color(0, 0.898, 1, 0.9)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -76)
+shape = SubResource("RectangleShape2D_body")
+
+[node name="StateLabel" type="Label" parent="."]
+visible = false
+offset_left = -88.0
+offset_top = -182.0
+offset_right = 88.0
+offset_bottom = -160.0
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 13
+text = "INTRO"
