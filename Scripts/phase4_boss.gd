@@ -159,6 +159,8 @@ var phantom_hammers: Array = []
 var up_sparks: Array = []
 
 var player: Player = null
+## Which player it is after: it switches between attacks in co-op.
+var targeting := BossTarget.new()
 var coliseum: Coliseum = null
 var boss_panel: Control = null
 var boss_hp_bar: ProgressBar = null
@@ -169,6 +171,7 @@ func _ready() -> void:
 	placeholder.draw.connect(_draw_boss_placeholder)
 	hammer_placeholder.draw.connect(_draw_hammer_placeholder)
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
+	targeting.switch_on_timer = false  # it switches players between attacks
 	player = Players.nearest(get_tree(), global_position) as Player
 	max_hp = BossHP.calculate(player, target_fight_time, expected_uptime, min_hp, hp_multiplier, boss_name)
 	hp = max_hp
@@ -302,7 +305,7 @@ func _spawn_afterimage(tint_col: Color) -> void:
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
-	player = Players.nearest(get_tree(), global_position) as Player
+	player = targeting.update(get_tree(), global_position, delta) as Player
 	if coliseum == null:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 
@@ -592,6 +595,9 @@ func _process_approach(delta: float) -> void:
 		if player == null or player.is_dead:
 			_enter_whirlwind_windup()
 			return
+		# Co-op: maybe go after the other player with this attack
+		player = targeting.retarget(get_tree()) as Player
+		_face_player()
 		var choice := _pick_next_attack(player.global_position)
 		match choice:
 			"OVERHEAT":
@@ -959,23 +965,47 @@ func _enter_thor_leap() -> void:
 	var floor_hit := _raycast_world(hammer_world_pos, hammer_world_pos + Vector2(0.0, 128.0), 1)
 	if not floor_hit.is_empty():
 		landing_pos = floor_hit.position
+	# The hammer often sticks to the underside or edge of a platform (rays
+	# hit the one-way platforms): then it would land on the floor BELOW a
+	# player standing on that platform, and the slam never reached them.
+	# If the player stands near the hammer, it lands on the player's floor.
+	var player_spot := _get_player_landing_spot()
+	if player_spot != Vector2.INF and absf(player_spot.x - hammer_world_pos.x) <= 220.0:
+		landing_pos = player_spot
 	var g := maxf(get_gravity().y, 980.0)
 	var dx_jump := landing_pos.x - global_position.x
 	var dy_jump := landing_pos.y - global_position.y
 	if dy_jump < -30.0:
-		flight_t += 0.18
-		state_timer = flight_t + 0.65
-		var climb := (global_position.y - landing_pos.y) + 104.0
-		var vy_climb := -sqrt(2.0 * g * maxf(climb, 140.0))
-		var vy_arc := (dy_jump - 0.5 * g * flight_t * flight_t) / flight_t
-		velocity.y = clampf(minf(vy_arc, vy_climb), -1280.0, -580.0)
+		# Up onto a higher floor: the top of the arc is above it, so it goes
+		# up through the one-way platforms and lands on top coming down.
+		var rise := -dy_jump + 104.0
+		var vy := -sqrt(2.0 * g * rise)
+		var air_time := -vy / g + sqrt(2.0 * 104.0 / g)
+		velocity.y = maxf(vy, -1500.0)
+		velocity.x = clampf(dx_jump / air_time, -1050.0, 1050.0)
+		state_timer = air_time + 0.65
 	else:
 		velocity.y = clampf((dy_jump - 0.5 * g * flight_t * flight_t) / flight_t, -1080.0, -520.0)
-	velocity.x = clampf(dx_jump / flight_t, -1050.0, 1050.0)
+		velocity.x = clampf(dx_jump / flight_t, -1050.0, 1050.0)
 	Audio.play("dash")
 	_spawn_spark_burst(global_position + Vector2(-facing * 24.0, -64.0), 10, COL_NEON)
 	_set_state_label("THOR_LEAP")
 	_play_anim("thor_leap")
+
+
+## Where the player stands (feet, kept inside their floor so it doesn't land
+## off the edge), or Vector2.INF if there is no player standing on something.
+func _get_player_landing_spot() -> Vector2:
+	if player == null or player.is_dead or not player.is_on_floor():
+		return Vector2.INF
+	var feet := player.get_feet_position()
+	if coliseum == null:
+		return feet
+	var cell := coliseum.get_standing_cell(feet)
+	var run := coliseum.get_floor_run(cell)
+	var left := coliseum.cell_to_world(Vector2i(run.x, cell.y)).x - 16.0
+	var right := coliseum.cell_to_world(Vector2i(run.y, cell.y)).x + 16.0
+	return Vector2(clampf(feet.x, left, right), coliseum.cell_to_world(cell).y)
 
 
 func _process_thor_return(delta: float) -> void:

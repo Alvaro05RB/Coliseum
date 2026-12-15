@@ -6,9 +6,11 @@ extends Node
 ## - The run is a list of phases (WavePhase resources, see wave_phase.gd):
 ##     1. "mobs":  the phase's enemies for "duration" seconds. Difficulty
 ##                 goes from the phase's start values to its peak values.
-##     2. "boss":  the timer stops, every enemy is wiped and the boss comes.
-##                 No enemies are summoned until it is dead.
-##     3. "intro": a short breather with the next phase's banner, then 1.
+##     2. "clearing": no more enemies are summoned; the ones still alive must
+##                 be killed. When the arena is empty the boss comes (after
+##                 "clearing_timeout" seconds the leftovers are wiped instead).
+##     3. "boss":  the phase timer stops. No enemies are summoned until it is dead.
+##     4. "intro": a short breather with the next phase's banner, then 1.
 ##   After the last phase the run goes ENDLESS: every enemy of every phase,
 ##   and "endless_boss_count" random bosses at a time, harder every cycle.
 ## - Spawners ask can_spawn(), get_enemy_pool(), get_spawn_speed(),
@@ -51,13 +53,16 @@ extends Node
 @export_group("Phases")
 ## Seconds of calm (no summons) between a boss dying and the next phase.
 @export var intro_time: float = 3.0
+## Most seconds the players get to kill the last enemies before the boss
+## comes anyway (the leftovers are wiped: one may be stuck out of reach).
+@export var clearing_timeout: float = 40.0
 ## Seconds between the final boss's death and the victory screen.
 @export var victory_delay: float = 2.5
 ## Boss used by phases that don't have their own yet.
 @export var default_boss_scene: PackedScene = preload("res://Scenes/boss_overseer.tscn")
 ## Big text in the middle of the screen (boss names, "PHASE 2"...).
 @export var boss_banner: Label
-## Effect played where each enemy is wiped when the boss comes.
+## Effect played where each enemy is wiped (clearing timeout, debug keys).
 @export var wipe_effect_scene: PackedScene = preload("res://Scenes/projectile_impact.tscn")
 
 @export_group("Enemy caps")
@@ -69,6 +74,7 @@ extends Node
 	preload("res://Scenes/enemy_ninja.tscn"): 3,
 	preload("res://Scenes/enemy_rail_sniper.tscn"): 3,
 	preload("res://Scenes/enemy_aegis_drone.tscn"): 2,  # walls of shields
+	preload("res://Scenes/EnemyFase3Ranged.tscn"): 3,  # archers: deadly in a line
 	preload("res://Scenes/Phase4_Enemy2.tscn"): 3,
 }
 @export var enemy_cap_coop_extra: int = 1
@@ -118,9 +124,10 @@ var phase_index: int = 0
 var endless_cycle: int = 0
 ## Seconds of enemies in this phase (stops during the boss and the intro).
 var phase_time: float = 0.0
-## "mobs", "boss", "intro" or "victory" (the run is complete)
+## "mobs", "clearing", "boss", "intro" or "victory" (the run is complete)
 var state: String = "mobs"
 var intro_left: float = 0.0
+var clearing_time: float = 0.0
 
 # Bosses
 var bosses_alive: int = 0
@@ -172,6 +179,14 @@ func _process(delta: float) -> void:
 			time_survived += delta
 			phase_time += delta
 			if phase_time >= get_phase_duration():
+				start_clearing()
+		"clearing":
+			time_survived += delta
+			clearing_time += delta
+			if count_arena_enemies() == 0:
+				start_boss_fight()
+			elif clearing_time >= clearing_timeout:
+				wipe_mobs()
 				start_boss_fight()
 	update_labels()
 
@@ -189,6 +204,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				start_phase(maxi(phases.size() - 1, 0))
 			KEY_9:
 				if state != "boss":
+					wipe_mobs()
 					start_boss_fight()
 
 
@@ -250,10 +266,18 @@ func advance_phase() -> void:
 # Boss
 # ---------------------------------------------------------------------------
 
-## Stops the timer, wipes the enemies and brings in the boss (or bosses).
+## The phase is over: no more summons. The boss comes once the enemies
+## still alive are dead (see _process).
+func start_clearing() -> void:
+	state = "clearing"
+	clearing_time = 0.0
+	if count_arena_enemies() > 0:
+		show_banner("CLEAR THE ARENA", PHASE_BANNER_COLOR)
+
+
+## Stops the timer and brings in the boss (or bosses).
 func start_boss_fight() -> void:
 	state = "boss"
-	wipe_mobs()
 
 	# Which bosses: [scene, name]
 	var picks: Array = []
@@ -528,17 +552,23 @@ func get_max_enemies_at(progress: float) -> int:
 ## True if the arena has room for one more enemy. Enemies being summoned
 ## right now count too, so several spawners can't overshoot the limit.
 func has_arena_room(asking_spawner: Node) -> bool:
+	return count_arena_enemies(asking_spawner) < get_max_enemies()
+
+
+## Enemies alive in the arena plus the ones being summoned right now
+## (the summon of "skip_spawner", the one asking, doesn't count).
+func count_arena_enemies(skip_spawner: Node = null) -> int:
 	var coliseum := get_tree().get_first_node_in_group("coliseum")
 	if coliseum == null:
-		return true
+		return 0
 	var count := 0
 	for spawner in coliseum.get_node("Spawners").get_children():
 		if not spawner.has_method("wipe"):
 			continue  # summon effects live in that node too
 		count += (spawner.get("active_enemies") as Array).size()
-		if spawner.get("is_summoning") and spawner != asking_spawner:
+		if spawner.get("is_summoning") and spawner != skip_spawner:
 			count += 1
-	return count < get_max_enemies()
+	return count
 
 
 func get_extra_enemies_at(progress: float) -> int:

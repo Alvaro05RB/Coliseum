@@ -11,6 +11,10 @@ var edit_one: LineEdit = null
 var edit_two: LineEdit = null
 var button_one: Button = null
 var button_two: Button = null
+var device_buttons: Dictionary = {}  # player id -> KEYBOARD / GAMEPAD button
+var wanted_devices: Dictionary = {}
+var start_button: Button = null
+var controls_hint: Label = null
 var wanted_count: int = 2
 var stick_ready: bool = true
 
@@ -155,27 +159,77 @@ func show_menu() -> void:
 	button_one.pressed.connect(set_mode.bind(1))
 	button_two.pressed.connect(set_mode.bind(2))
 
+	wanted_devices = Players.devices.duplicate()
 	edit_one = make_name_edit("Player 1 name", Players.name_of(1))
 	edit_two = make_name_edit("Player 2 name", Players.name_of(2))
-	box.add_child(edit_one)
-	box.add_child(edit_two)
-	edit_two.visible = Players.count == 2
+	box.add_child(make_player_row(1, edit_one))
+	box.add_child(make_player_row(2, edit_two))
 
-	var start := Button.new()
-	start.text = "START"
-	start.custom_minimum_size = Vector2(0, 44)
-	start.pressed.connect(start_game)
-	box.add_child(start)
+	start_button = Button.new()
+	start_button.text = "START"
+	start_button.custom_minimum_size = Vector2(0, 44)
+	start_button.pressed.connect(start_game)
+	box.add_child(start_button)
 
-	var hint := Label.new()
-	hint.text = "P1: A/D move, W jump, J attack, Shift dash, C rewind\nP2: arrows, . attack, / dash, , rewind\nGamepads: pad 1 = P1, pad 2 = P2 (stick, A jump, X attack, B dash, Y rewind)\nMenu with pad: left/right = mode, A = start\nEsc / Start: pause menu"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.modulate = Color(1, 1, 1, 0.65)
-	box.add_child(hint)
+	controls_hint = Label.new()
+	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls_hint.add_theme_font_size_override("font_size", 13)
+	controls_hint.modulate = Color(1, 1, 1, 0.65)
+	box.add_child(controls_hint)
 
 	add_child(menu_layer)
+	set_mode(wanted_count)
 	edit_one.grab_focus.call_deferred()
+
+
+## A player's name field with their KEYBOARD / GAMEPAD button next to it.
+func make_player_row(id: int, edit: LineEdit) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(edit)
+	var device := Button.new()
+	device.custom_minimum_size = Vector2(130, 38)
+	device.pressed.connect(toggle_device.bind(id))
+	row.add_child(device)
+	device_buttons[id] = device
+	return row
+
+
+func toggle_device(id: int) -> void:
+	wanted_devices[id] = "gamepad" if wanted_devices.get(id) == "keyboard" else "keyboard"
+	refresh_controls()
+
+
+## Device buttons and the controls text, for the mode and devices chosen.
+func refresh_controls() -> void:
+	for id in device_buttons:
+		var button := device_buttons[id] as Button
+		button.text = "GAMEPAD" if wanted_devices.get(id) == "gamepad" else "KEYBOARD"
+		button.visible = wanted_count == 2  # alone, P1 can use both
+	if controls_hint == null:
+		return
+	var keys_p1 := "A/D move, W jump, J attack, Shift dash, C rewind"
+	var keys_p2 := "arrows, . attack, / dash, , rewind"
+	var pad := "stick, A jump, X attack, B dash, Y rewind"
+	var lines: Array = []
+	if wanted_count == 1:
+		lines.append("Keyboard: %s (or arrows)" % keys_p1)
+		lines.append("Gamepad: %s" % pad)
+	else:
+		var pad_index := 0
+		for id in [1, 2]:
+			if wanted_devices.get(id) == "gamepad":
+				pad_index += 1
+				lines.append("P%d: gamepad %d (%s)" % [id, pad_index, pad])
+			elif id == 1:
+				var both_keys: bool = wanted_devices.get(2) == "keyboard"
+				lines.append("P1: %s%s" % [keys_p1, "" if both_keys else " (or arrows)"])
+			else:
+				lines.append("P2: %s" % keys_p2)
+	lines.append("Menu with pad: left/right = mode, up/down + A = choose, Start = play")
+	lines.append("Esc / Start: pause menu")
+	controls_hint.text = "\n".join(lines)
 
 
 func make_mode_button(text: String, group: ButtonGroup, pressed: bool) -> Button:
@@ -201,7 +255,8 @@ func make_name_edit(placeholder: String, value: String) -> LineEdit:
 
 func set_mode(mode: int) -> void:
 	wanted_count = mode
-	edit_two.visible = mode == 2
+	edit_two.get_parent().visible = mode == 2  # P2's row (name + device)
+	refresh_controls()
 
 
 func start_game() -> void:
@@ -210,7 +265,10 @@ func start_game() -> void:
 	Players.menu_done = true
 	var changed := wanted_count != Players.count
 	Players.count = wanted_count
+	for id in wanted_devices:
+		Players.devices[id] = wanted_devices[id]
 	Players.save_config()
+	Players.setup_inputs()  # the arrows may change hands
 	menu_layer.queue_free()
 	menu_layer = null
 	get_tree().paused = false
@@ -237,7 +295,19 @@ func _input(event: InputEvent) -> void:
 			choose_mode(1)
 		elif event.button_index == JOY_BUTTON_DPAD_RIGHT:
 			choose_mode(2)
-		elif event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
+		elif event.button_index == JOY_BUTTON_DPAD_UP:
+			step_menu_focus(-1)
+		elif event.button_index == JOY_BUTTON_DPAD_DOWN:
+			step_menu_focus(1)
+		elif event.button_index == JOY_BUTTON_A:
+			# A presses the selected button (a device button or START);
+			# on a name field it starts the game, like before
+			var focused := viewport.gui_get_focus_owner()
+			if focused is Button and menu_layer.is_ancestor_of(focused):
+				(focused as Button).pressed.emit()
+			else:
+				start_game()
+		elif event.button_index == JOY_BUTTON_START:
 			start_game()
 		else:
 			return
@@ -249,6 +319,30 @@ func _input(event: InputEvent) -> void:
 			stick_ready = false
 			choose_mode(2 if event.axis_value > 0.0 else 1)
 			get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
+		if absf(event.axis_value) < 0.5:
+			stick_ready = true
+		elif stick_ready:
+			stick_ready = false
+			step_menu_focus(1 if event.axis_value > 0.0 else -1)
+			get_viewport().set_input_as_handled()
+
+
+## Gamepad up/down in the start menu: moves between the device buttons and
+## START (the name fields are skipped: they need a keyboard anyway).
+func step_menu_focus(step: int) -> void:
+	var stops: Array = []
+	for id in [1, 2]:
+		var button := device_buttons.get(id) as Button
+		if button != null and button.is_visible_in_tree():
+			stops.append(button)
+	stops.append(start_button)
+	var index := stops.find(get_viewport().gui_get_focus_owner())
+	if index == -1:
+		index = 0 if step > 0 else stops.size() - 1
+	else:
+		index = wrapi(index + step, 0, stops.size())
+	(stops[index] as Control).grab_focus()
 
 
 func check_pause_input(event: InputEvent) -> void:

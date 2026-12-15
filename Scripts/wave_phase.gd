@@ -4,8 +4,8 @@ extends Resource
 ## res://Phases/ that can be edited in the Inspector.
 ##
 ## A phase: "duration" seconds of normal enemies, getting harder from the
-## "start_" values to the "peak_" values, then the timer stops, the enemies
-## are wiped and the boss appears. Killing the boss starts the next phase.
+## "start_" values to the "peak_" values, then summoning stops and the boss
+## appears once the enemies still alive are dead. Killing the boss starts the next phase.
 ## After the last phase the run goes ENDLESS (every enemy of every phase, and
 ## two random bosses at a time).
 ##

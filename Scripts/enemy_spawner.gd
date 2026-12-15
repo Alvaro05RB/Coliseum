@@ -62,7 +62,9 @@ func _ready() -> void:
 func _on_spawn_timer_timeout() -> void:
 	spawn_timer.start(get_current_interval())
 	if spawning and not retiring and not is_summoning and has_room():
-		summon()
+		var scene := pick_available_scene()
+		if scene != null:  # nothing can come out: no summon effect either
+			summon(scene)
 
 
 ## Seconds between summons right now: shorter the longer the run lasts
@@ -107,8 +109,24 @@ func get_pool() -> Array:
 		func(scene: PackedScene) -> bool: return not run.call("is_enemy_capped", scene))
 
 
+## A random enemy type of the pool that this spawner can really produce now
+## (a free one in the pool, or room to create one). Null if there is none.
+func pick_available_scene() -> PackedScene:
+	var options := get_pool().filter(can_supply)
+	if options.is_empty():
+		return null
+	return options.pick_random()
+
+
+func can_supply(scene: PackedScene) -> bool:
+	for enemy in free_enemies:
+		if enemy.scene_file_path == scene.resource_path:
+			return true
+	return created_count.get(scene, 0) < maxi(pool_size, get_current_max_alive())
+
+
 ## Plays the summon effect, waits, then the enemy appears (fading in).
-func summon() -> void:
+func summon(scene: PackedScene) -> void:
 	is_summoning = true
 	show_effect()
 	Audio.play("summon")
@@ -123,7 +141,7 @@ func summon() -> void:
 	if retiring:
 		check_if_retired()
 		return
-	var enemy := spawn_enemy()
+	var enemy := spawn_enemy(scene)
 	if enemy != null:
 		# The enemy owns the tween, so it finishes even if this spawner retires
 		enemy.modulate.a = 0.0
@@ -132,20 +150,26 @@ func summon() -> void:
 
 ## The summon effect (beam + particles). Also used when the spawner appears
 ## or is removed.
+## No flash while nothing is being summoned (boss fights, clearing the arena,
+## the breather between phases): it would look like an enemy is coming.
 func show_effect() -> void:
-	if summon_effect_scene == null:
+	if summon_effect_scene == null or not run_allows_spawning():
 		return
 	var effect := summon_effect_scene.instantiate() as Node2D
 	get_parent().add_child(effect)  # not a child of the spawner: it may retire
 	effect.global_position = global_position + effect_offset
 
 
-## Puts one enemy in the arena. Returns it, or null if none is available.
-func spawn_enemy() -> Node2D:
+## Puts one enemy in the arena ("scene", if it is still allowed, or another
+## type of the pool). Returns it, or null if none is available.
+func spawn_enemy(scene: PackedScene = null) -> Node2D:
 	if not has_room():
 		return null
 
-	var scene: PackedScene = get_pool().pick_random()
+	if scene == null or not get_pool().has(scene) or not can_supply(scene):
+		scene = pick_available_scene()
+	if scene == null:
+		return null
 	var enemy := get_from_pool(scene)
 	if enemy == null:
 		return null

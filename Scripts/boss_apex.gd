@@ -196,6 +196,8 @@ var boss_name: String = "THE APEX"
 var hp_multiplier: float = 1.0
 
 var player: Node2D = null
+## Which player it is after (takes turns in co-op).
+var targeting := BossTarget.new()
 var coliseum: Coliseum = null
 var boss_bar: ProgressBar = null
 var boss_panel: Control = null
@@ -335,7 +337,7 @@ func get_eye() -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	state_time += delta
-	player = Players.nearest(get_tree(), global_position)
+	player = targeting.update(get_tree(), global_position, delta)
 	update_waves(delta)
 	update_ghost(delta)
 	update_beams(delta)

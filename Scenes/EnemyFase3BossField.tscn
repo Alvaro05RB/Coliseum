@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://c166dv3gqfujr"]
 
 [ext_resource type="Texture2D" uid="uid://cqmwc1ap4dda8" path="res://Sprites/OmegaXField.png" id="1_m5bge"]
+[ext_resource type="Script" path="res://Scripts/omega_field.gd" id="2_field"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_dlu1q"]
 atlas = ExtResource("1_m5bge")
@@ -122,20 +123,10 @@ animations = [{
 "speed": 10.0
 }]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_dlu1q"]
-radius = 100.84642
-
-[node name="EnemyFase3BossField" type="CharacterBody2D" unique_id=2073402930]
-collision_layer = 4
+[node name="EnemyFase3BossField" type="Node2D" unique_id=2073402930]
+script = ExtResource("2_field")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=102979804]
 texture_filter = 1
-position = Vector2(-8, -43)
-scale = Vector2(3.7708333, 3.1874998)
 sprite_frames = SubResource("SpriteFrames_luis")
 animation = &"expand"
-frame_progress = 0.52182126
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1738888723]
-position = Vector2(-12, -40)
-shape = SubResource("CircleShape2D_dlu1q")

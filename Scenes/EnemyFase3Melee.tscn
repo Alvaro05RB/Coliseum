@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://c0thqkdcvhw76"]
 
 [ext_resource type="Texture2D" uid="uid://dbc6174deoc6d" path="res://Sprites/Blade01.png" id="2_wqyhw"]
+[ext_resource type="Script" path="res://Scripts/enemy_fase3_melee.gd" id="3_melee"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_i6w1i"]
 atlas = ExtResource("2_wqyhw")
@@ -287,6 +288,9 @@ animations = [{
 "speed": 10.0
 }]
 
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_attack"]
+size = Vector2(110, 90)
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(44, 90)
 
@@ -303,6 +307,12 @@ bg_color = Color(0.85, 0.15, 0.1, 0.8)
 
 [node name="EnemyFase3Melee" type="CharacterBody2D" unique_id=2073402930]
 collision_layer = 4
+script = ExtResource("3_melee")
+max_hp = 120
+speed = 160.0
+attack_cooldown = 1.5
+score_value = 150
+dodge_chance = 0.25
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=102979804]
 texture_filter = 1
@@ -314,6 +324,15 @@ animation = &"attack"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1738888723]
 position = Vector2(0, -45)
 shape = SubResource("RectangleShape2D_body")
+
+[node name="AttackHitbox" type="Area2D" parent="."]
+position = Vector2(60, -45)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AttackHitbox"]
+shape = SubResource("RectangleShape2D_attack")
 
 [node name="HPBar" type="ProgressBar" parent="." unique_id=86387997]
 offset_left = -30.0

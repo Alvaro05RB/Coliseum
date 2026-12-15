@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://b2jefjemmg8sw"]
 
 [ext_resource type="Texture2D" uid="uid://dmnebd6pfsc1i" path="res://Sprites/OmegaX.png" id="1_6wh7k"]
+[ext_resource type="Script" path="res://Scripts/boss_omega_x.gd" id="2_omega"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bhjus"]
 atlas = ExtResource("1_6wh7k")
@@ -433,7 +434,7 @@ animations = [{
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(192, 222.5625)
+size = Vector2(110, 150)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
 bg_color = Color(0.08, 0.02, 0.03, 0.55)
@@ -448,20 +449,21 @@ bg_color = Color(0.85, 0.15, 0.1, 0.8)
 
 [node name="EnemyFase3Boss" type="CharacterBody2D" unique_id=2073402930]
 collision_layer = 4
+script = ExtResource("2_omega")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=102979804]
 texture_filter = 1
-position = Vector2(0, -46)
-scale = Vector2(2, 2)
+position = Vector2(0, -78)
+scale = Vector2(1.4, 1.4)
 sprite_frames = SubResource("SpriteFrames_luis")
-animation = &"punch"
-frame_progress = 0.037070468
+animation = &"idle"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1738888723]
-position = Vector2(13, -44)
+position = Vector2(0, -75)
 shape = SubResource("RectangleShape2D_body")
 
 [node name="HPBar" type="ProgressBar" parent="." unique_id=86387997]
+visible = false
 offset_left = -11.0
 offset_top = -171.0
 offset_right = 49.0

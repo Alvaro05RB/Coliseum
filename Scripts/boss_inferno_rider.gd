@@ -2,8 +2,12 @@ extends CharacterBody2D
 ## INFERNO RIDER - phase 2 boss: a robot skeleton on a burning motorbike.
 ## The RunManager brings it in at the end of phase 2 (see wave_phase.gd for
 ## the boss contract). It rides on the floors of the coliseum (it has
-## gravity and collides with the world) and repeats: cruise for a moment,
-## then one attack.
+## gravity and collides with the world) and repeats: ride after the player
+## for a moment (running over anyone in the way), then one attack.
+##
+## ALWAYS
+##   chase     - if the player is far away or on another floor, it opens a
+##               fire portal and comes out of another one right next to them.
 ##
 ## PHASE 1 (100% - 70%)
 ##   charge    - revs in place (flames flare up: the warning), then rides
@@ -12,7 +16,7 @@ extends CharacterBody2D
 ##   fireball  - a fireball that GROWS while it flies and then explodes:
 ##               the longer it flew, the bigger the blast (inferno_fireball.gd).
 ##   minigun   - secondary attack: a stream of small fire bullets that sweeps
-##               up and down across the player.
+##               up and down across the player and slowly follows them.
 ## PHASE 2 (70% - 30%): "PORTALS" - it roars and burns brighter.
 ##   portal    - opens a fire portal in front of itself and another one
 ##               somewhere else (shown in advance: that's where it comes out),
@@ -49,16 +53,18 @@ const TILE := 64.0
 @export var opening_damage_multiplier: float = 1.25
 
 @export_group("Riding")
-@export var cruise_speed: float = 150.0
-@export var charge_speed: float = 760.0
+@export var cruise_speed: float = 330.0
+@export var charge_speed: float = 880.0
+## While cruising it rides up to this close (pixels) to the player.
+@export var cruise_distance: float = 130.0
 ## Seconds of revving before a charge (the warning). Shorter in phase 3.
-@export var rev_time: float = 0.7
+@export var rev_time: float = 0.55
 ## Seconds of skidding after a charge (the opening).
 @export var skid_time: float = 0.75
 ## Damage of being run over (once per ride).
 @export var ride_damage: int = 130
 ## Seconds between attacks in phases 1, 2 and 3.
-@export var rest_times: Array[float] = [1.35, 1.05, 0.8]
+@export var rest_times: Array[float] = [1.0, 0.8, 0.6]
 ## It stops this far (pixels) from the end of its floor.
 @export var edge_margin: float = 40.0
 
@@ -75,13 +81,23 @@ const TILE := 64.0
 ## Seconds between two bullets.
 @export var minigun_rate: float = 0.09
 ## How far (degrees) the stream sweeps up and down around the player.
-@export var minigun_sweep: float = 22.0
+@export var minigun_sweep: float = 12.0
+## How fast (degrees per second) the stream turns to follow the player.
+@export var minigun_tracking: float = 90.0
 
 @export_group("Portals")
 ## Seconds an exit portal is shown before the boss comes out of it.
 @export var portal_warning: float = 0.85
 ## In the hellride, each hop rides at most this long before the next portal.
 @export var hop_ride_time: float = 0.75
+## Farther than this (pixels, sideways) from the player, it portals next to them.
+@export var chase_distance: float = 620.0
+## Seconds the exit portal is shown when chasing (shorter: it's a pursuit).
+@export var chase_warning: float = 0.6
+
+@export_group("Safety")
+## No state but dying lasts longer than this (seconds): it resets to riding.
+@export var stuck_time: float = 6.0
 
 @export_group("Slam")
 @export var slam_jump_speed: float = 820.0
@@ -114,6 +130,8 @@ var boss_name: String = "INFERNO RIDER"
 var hp_multiplier: float = 1.0
 
 var player: Node2D = null
+## Which player it is after: it switches between attacks in co-op.
+var targeting := BossTarget.new()
 var coliseum: Coliseum = null
 var boss_bar: ProgressBar = null
 var boss_panel: Control = null
@@ -140,6 +158,7 @@ var entry_portal: Node2D = null
 var exit_portal: Node2D = null
 var exit_position := Vector2.ZERO
 var hops_left: int = 0           # hellride: portal jumps still to do
+var warning_now: float = 0.85    # seconds the current exit portal is shown
 
 
 func _ready() -> void:
@@ -152,6 +171,7 @@ func _ready() -> void:
 		&"death": [SheetFrames.row(3, 3, 5), 3.0, false],
 	})
 	muzzle_offset = muzzle.position
+	targeting.switch_on_timer = false  # it switches players in choose_attack()
 	player = Players.nearest(get_tree(), global_position)
 	coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 
@@ -178,12 +198,20 @@ func _physics_process(delta: float) -> void:
 	state_time += delta
 	if state != "portal_travel":
 		velocity += get_gravity() * delta
-	player = Players.nearest(get_tree(), global_position)
+	player = targeting.update(get_tree(), global_position, delta)
 	if player == null or player.get("is_dead"):
-		if not is_dead and state != "portal_travel":
+		if state == "portal_travel":
+			if state_left <= 0:
+				recover()  # nobody to ride at: just come back out
+		elif not is_dead:
 			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 			move_and_slide()
 		return
+
+	# Safety net: no attack lasts this long, so something went wrong
+	# (stuck against a wall, a portal that vanished...): back to riding.
+	if state_time > stuck_time and not state in ["intro", "dying"]:
+		recover()
 
 	match state:
 		"intro":
@@ -255,42 +283,74 @@ func set_state(new_state: String, seconds: float) -> void:
 # Cruising and choosing an attack
 # ---------------------------------------------------------------------------
 
-## Rolls towards a spot at a comfortable distance from the player.
+## Rides hard at the player, stopping just in front of them. Anyone it rolls
+## over at speed gets hurt.
 func update_cruise() -> void:
-	sprite.play("ride")
-	sprite.speed_scale = 0.6
 	var side := 1.0 if global_position.x >= player.global_position.x else -1.0
-	var target_x := player.global_position.x + side * 320.0
+	var target_x := player.global_position.x + side * cruise_distance
 	# Stay on this floor, unless the player is below: then ride off the edge
 	if get_player_feet().y < global_position.y + 80.0:
 		var limits := get_floor_limits(global_position)
 		target_x = clampf(target_x, limits.x, limits.y)
 	var dx := target_x - global_position.x
-	velocity.x = clampf(dx * 3.0, -cruise_speed, cruise_speed)
+	velocity.x = clampf(dx * 4.0, -cruise_speed, cruise_speed)
 	face_player()
+	sprite.play("ride")
+	sprite.speed_scale = lerpf(0.6, 1.6, absf(velocity.x) / cruise_speed)
+	if absf(velocity.x) > cruise_speed * 0.5:
+		run_over_players()
 
 
 func rest() -> void:
 	sprite.play("ride")
+	ride_hits.clear()
 	set_state("cruise", rest_times[phase - 1])
 
 
+## Gets out of whatever it was doing and goes back to riding (used when an
+## attack can't finish: nobody left to chase, or stuck for too long).
+func recover() -> void:
+	hops_left = 0
+	stop_trail()
+	close_portals()
+	visible = true
+	collision_layer = 4
+	rest()
+
+
+## True if the player is too far away to ride to: far along the arena, or
+## standing on another floor. Then it portals next to them.
+func player_out_of_reach() -> bool:
+	if absf(player.global_position.x - global_position.x) > chase_distance:
+		return true
+	var on_floor: bool = player.is_on_floor() if player.has_method("is_on_floor") else true
+	return on_floor and absf(get_player_feet().y - global_position.y) > TILE * 1.5
+
+
 func choose_attack() -> void:
+	# Co-op: maybe go after the other player now
+	player = targeting.retarget(get_tree())
+	face_player()
+	if player_out_of_reach() and last_attack != "chase":
+		last_attack = "chase"
+		start_portal(0, true)
+		return
+
 	var options: Array = []
 	var same_floor := absf(get_player_feet().y - global_position.y) < 80.0
 	match phase:
 		1:
 			options = ["fireball", "minigun", "fireball"]
 			if same_floor:
-				options += ["charge", "charge"]
+				options += ["charge", "charge", "charge"]
 		2:
 			options = ["fireball", "fireball", "minigun", "portal", "portal"]
 			if same_floor:
-				options += ["charge", "charge"]
+				options += ["charge", "charge", "charge"]
 		3:
 			options = ["fireball", "minigun", "hellride", "hellride", "slam", "slam"]
 			if same_floor:
-				options += ["charge"]
+				options += ["charge", "charge"]
 	options = options.filter(func(o: String) -> bool: return o != last_attack)
 	var attack: String = options.pick_random()
 	last_attack = attack
@@ -351,8 +411,12 @@ func update_ride(delta: float) -> void:
 		if entry_portal == null or not is_instance_valid(entry_portal):
 			start_skid()
 			return
-		# Riding into the entry portal: disappear when it reaches it
-		if (entry_portal.global_position.x - global_position.x) * ride_dir <= 0:
+		# Riding into the entry portal: disappear when it reaches it. Also if
+		# it can't get there (a wall, the end of its floor, too slow): it
+		# used to keep riding in place forever, stuck in the portal attack.
+		var reached := (entry_portal.global_position.x - global_position.x) * ride_dir <= 0
+		var at_edge := global_position.x >= ride_max_x if ride_dir > 0 else global_position.x <= ride_min_x
+		if reached or at_edge or is_on_wall() or state_left <= 0:
 			enter_portal()
 		return
 
@@ -424,7 +488,7 @@ func start_fireball() -> void:
 
 func throw_fireballs() -> void:
 	Audio.play("plasma_shot")
-	var aim := (player.global_position - muzzle.global_position).normalized()
+	var aim := (get_aim_point(0.35) - muzzle.global_position).normalized()
 	var angles: Array = [0.0]
 	if phase == 3:
 		angles = [-10.0, 10.0]
@@ -452,9 +516,13 @@ func start_minigun() -> void:
 func update_minigun(delta: float) -> void:
 	if state_time < minigun_spinup:
 		face_player()
-		minigun_aim = (player.global_position - muzzle.global_position).angle()
+		minigun_aim = (get_aim_point(0.15) - muzzle.global_position).angle()
 		return
 	sprite.speed_scale = 1.0
+	# The stream slowly turns to follow the player (it can turn around too)
+	face_player()
+	var wanted := (get_aim_point(0.15) - muzzle.global_position).angle()
+	minigun_aim = rotate_toward(minigun_aim, wanted, deg_to_rad(minigun_tracking) * delta)
 	shot_timer -= delta
 	if shot_timer <= 0:
 		shot_timer = minigun_rate
@@ -484,11 +552,18 @@ func fire_bullet(direction: Vector2) -> void:
 
 ## Opens an exit portal (warning) somewhere else and an entry portal in
 ## front of it, revs, then rides in. "hops" more jumps follow (hellride).
-func start_portal(hops: int) -> void:
-	var exit_spot := pick_exit_spot(global_position)
+## "chase": the exit is right next to the player, and opens sooner.
+func start_portal(hops: int, chase: bool = false) -> void:
+	var exit_spot := pick_exit_spot(global_position, chase)
 	if exit_spot == Vector2.INF:
-		start_rev()  # nowhere to go: a normal charge
+		# Nowhere to go: a normal charge, or a fireball if the player isn't
+		# on this floor (a charge couldn't reach them)
+		if absf(get_player_feet().y - global_position.y) < 80.0:
+			start_rev()
+		else:
+			start_fireball()
 		return
+	warning_now = chase_warning if chase else portal_warning
 	hops_left = hops
 	face_player()
 	# Entry portal: in front of it on its floor (or behind, if there is no room)
@@ -503,12 +578,12 @@ func start_portal(hops: int) -> void:
 	sprite.play("rev")
 	sprite.speed_scale = 1.0
 	Audio.play("boss_charge")
-	set_state("portal_rev", portal_warning)
+	set_state("portal_rev", warning_now)
 
 
 func start_portal_ride() -> void:
 	if not is_instance_valid(entry_portal):
-		rest()
+		recover()  # also closes the exit portal (it used to stay open)
 		return
 	entry_portal.call("open")
 	ride_dir = facing
@@ -531,11 +606,11 @@ func enter_portal() -> void:
 	entry_portal = null
 	velocity = Vector2.ZERO
 	global_position = exit_position + Vector2(0, -2)
-	# The exit must have been visible for "portal_warning" seconds
+	# The exit must have been visible for "warning_now" seconds
 	var shown_for := 0.0
 	if is_instance_valid(exit_portal):
 		shown_for = exit_portal.get("time")
-	set_state("portal_travel", maxf(0.2, portal_warning - shown_for))
+	set_state("portal_travel", maxf(0.2, warning_now - shown_for))
 
 
 ## Bursts out of the exit portal, riding towards the player.
@@ -599,8 +674,13 @@ func close_portals() -> void:
 
 ## A floor spot for an exit portal: room for the bike, a floor long enough
 ## to ride on, away from where it is now, and close to the player's level.
+## "chase": close to the player (it is catching up with them).
 ## Vector2.INF if there is none.
-func pick_exit_spot(from: Vector2) -> Vector2:
+func pick_exit_spot(from: Vector2, chase: bool = false) -> Vector2:
+	# Sideways distance from the player: allowed range and the ideal one
+	var min_dx := 180.0 if chase else 220.0
+	var max_dx := 400.0 if chase else 760.0
+	var best_dx := 260.0 if chase else 420.0
 	if coliseum == null:
 		return Vector2.INF
 	var player_cell := coliseum.get_standing_cell(get_player_feet())
@@ -616,9 +696,9 @@ func pick_exit_spot(from: Vector2) -> Vector2:
 		if where.distance_to(from) < 320.0:
 			continue
 		var dx := absf(where.x - player.global_position.x)
-		if dx < 220.0 or dx > 760.0:
+		if dx < min_dx or dx > max_dx:
 			continue
-		var score := absi(cell.y - player_cell.y) * 3.0 + absf(dx - 420.0) / TILE
+		var score := absi(cell.y - player_cell.y) * 3.0 + absf(dx - best_dx) / TILE
 		scored.append([score, where])
 	if scored.is_empty():
 		return Vector2.INF
@@ -775,6 +855,16 @@ func set_facing(dir: int) -> void:
 	muzzle.position = Vector2(muzzle_offset.x * dir, muzzle_offset.y)
 	flames.position.x = -absf(flames.position.x) * dir
 	flames.direction = Vector2(-dir, -0.6)
+
+
+## Where to shoot: the player's body, a little ahead of where they are
+## going ("lead" seconds of their movement, capped so it isn't a sure hit).
+func get_aim_point(lead: float) -> Vector2:
+	var moving = player.get("velocity")
+	var ahead := Vector2.ZERO
+	if moving is Vector2:
+		ahead = ((moving as Vector2) * lead).limit_length(120.0)
+	return player.global_position + ahead
 
 
 func get_player_feet() -> Vector2:

@@ -409,7 +409,8 @@ func update_animation() -> void:
 	if is_dead or is_attacking or is_hurt:
 		return  # those animations play until they finish
 	if not is_on_floor():
-		if velocity.y < 0:
+		# Sheets without a "fall" animation use "jump" for the whole air time
+		if velocity.y < 0 or not sprite.sprite_frames.has_animation("fall"):
 			sprite.play("jump")
 		else:
 			sprite.play("fall")

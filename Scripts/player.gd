@@ -279,25 +279,34 @@ var pad_now: Dictionary = {}
 var pad_before: Dictionary = {}
 
 
+## Each player plays with the keyboard or a gamepad, as chosen in the menu
+## (Players.uses_keyboard / Players.pad_for). Alone, P1 can use both.
 func update_pad() -> void:
 	pad_before = pad_now.duplicate()
+	var device := Players.pad_for(player_id)
 	for key in PAD_BUTTONS:
-		pad_now[key] = Input.is_joy_button_pressed(player_id - 1, PAD_BUTTONS[key])
+		pad_now[key] = device >= 0 and Input.is_joy_button_pressed(device, PAD_BUTTONS[key])
 
 
 func just_pressed(action: String) -> bool:
-	return Input.is_action_just_pressed(act(action)) or (pad_now.get(action, false) and not pad_before.get(action, false))
+	var key := Players.uses_keyboard(player_id) and Input.is_action_just_pressed(act(action))
+	return key or (pad_now.get(action, false) and not pad_before.get(action, false))
 
 
 func just_released(action: String) -> bool:
-	return Input.is_action_just_released(act(action)) or (pad_before.get(action, false) and not pad_now.get(action, false))
+	var key := Players.uses_keyboard(player_id) and Input.is_action_just_released(act(action))
+	return key or (pad_before.get(action, false) and not pad_now.get(action, false))
 
 
 func move_axis() -> float:
-	var value := Input.get_axis(act("move_left"), act("move_right"))
-	if value != 0.0:
-		return value
-	var device := player_id - 1
+	var value := 0.0
+	if Players.uses_keyboard(player_id):
+		value = Input.get_axis(act("move_left"), act("move_right"))
+		if value != 0.0:
+			return value
+	var device := Players.pad_for(player_id)
+	if device < 0:
+		return 0.0
 	value = Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
 	if absf(value) > 0.3:
 		return signf(value)

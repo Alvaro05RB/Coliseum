@@ -76,6 +76,8 @@ var boss_name: String = "THE OVERSEER"
 var hp_multiplier: float = 1.0
 
 var player: Node2D = null
+## Which player it is after (takes turns in co-op).
+var targeting := BossTarget.new()
 var coliseum: Coliseum = null
 var boss_bar: ProgressBar = null
 var boss_panel: Control = null
@@ -124,7 +126,7 @@ func _physics_process(delta: float) -> void:
 	time_alive += delta
 	contact_cooldown -= delta
 	state_time_left -= delta
-	player = Players.nearest(get_tree(), global_position)
+	player = targeting.update(get_tree(), global_position, delta)
 	if is_dead or player == null or player.get("is_dead"):
 		velocity = velocity.lerp(Vector2.ZERO, 3.0 * delta)
 		move_and_slide()

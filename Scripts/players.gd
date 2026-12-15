@@ -20,6 +20,10 @@ const CONFIG_PATH := "user://players.cfg"
 
 static var count: int = 2
 static var names: Dictionary = {1: "P1", 2: "P2"}
+## "keyboard" or "gamepad" for each player (chosen in the start menu).
+## Gamepads go to the gamepad players in order: if only P2 picks gamepad,
+## P2 gets the first pad. Playing alone, P1 can use both.
+static var devices: Dictionary = {1: "keyboard", 2: "keyboard"}
 static var last_hitter: int = 1
 ## True if the last hit was a melee one (sword or Melee dash): some bosses
 ## take bonus damage from it, so the riskier form pays off.
@@ -37,6 +41,8 @@ static func load_config() -> void:
 	count = clampi(int(file.get_value("mode", "count", count)), 1, 2)
 	for id in [1, 2]:
 		names[id] = str(file.get_value("names", str(id), names[id]))
+		var device := str(file.get_value("devices", str(id), devices[id]))
+		devices[id] = device if device in ["keyboard", "gamepad"] else "keyboard"
 
 
 static func save_config() -> void:
@@ -44,7 +50,27 @@ static func save_config() -> void:
 	file.set_value("mode", "count", count)
 	for id in [1, 2]:
 		file.set_value("names", str(id), names[id])
+		file.set_value("devices", str(id), devices[id])
 	file.save(CONFIG_PATH)
+
+
+## True if this player is played with the keyboard (alone: always).
+static func uses_keyboard(id: int) -> bool:
+	return count < 2 or devices.get(id, "keyboard") == "keyboard"
+
+
+## The gamepad this player uses (0 = first pad), or -1 for none. Alone,
+## P1 also has the first pad.
+static func pad_for(id: int) -> int:
+	if count < 2:
+		return 0 if id == 1 else -1
+	if devices.get(id, "keyboard") != "gamepad":
+		return -1
+	var index := 0
+	for other in range(1, id):
+		if devices.get(other, "keyboard") == "gamepad":
+			index += 1
+	return index
 
 
 static func name_of(id: int) -> String:
@@ -60,7 +86,8 @@ static func setup_inputs() -> void:
 			var event := InputEventKey.new()
 			event.physical_keycode = P2_KEYS[action]
 			InputMap.action_add_event(action, event)
-	set_p1_arrows(count < 2)
+	# P1 can also use the arrows unless P2 is playing on the keyboard
+	set_p1_arrows(count < 2 or devices[2] != "keyboard")
 
 
 static func set_p1_arrows(enabled: bool) -> void:
