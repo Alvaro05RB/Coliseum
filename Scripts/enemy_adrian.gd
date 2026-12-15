@@ -47,5 +47,5 @@ func on_attack_frame(frame: int) -> void:
 	if attack_hit_frames.has(frame):
 		Audio.play("enemy_slash")  # one swoosh per slash
 		for body in attack_hitbox.get_overlapping_bodies():
-			if body.has_method("take_damage"):
+			if body.has_method("take_damage") and Coliseum.reaches(self, get_body_centre(), body):
 				body.call("take_damage", damage_per_hit)

@@ -135,7 +135,8 @@ func hit_player_once() -> void:
 	if dash_hit_done:
 		return
 	for body in attack_hitbox.get_overlapping_bodies():
-		if body.has_method("take_damage") and not body.get("is_dead"):
+		if body.has_method("take_damage") and not body.get("is_dead") \
+				and Coliseum.reaches(self, get_body_centre(), body):
 			body.call("take_damage", dash_damage)
 			dash_hit_done = true
 

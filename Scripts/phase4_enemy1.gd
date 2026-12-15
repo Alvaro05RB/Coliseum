@@ -171,7 +171,8 @@ func _process_rush(delta: float) -> void:
 		for node in get_tree().get_nodes_in_group("player"):
 			var p := node as Node2D
 			if p != null and p.has_method("take_damage") and not p.get("is_dead"):
-				if p.global_position.distance_to(shield_center) <= 56.0:
+				if p.global_position.distance_to(shield_center) <= 56.0 \
+						and Coliseum.reaches(self, global_position + Vector2(0, -46.0), p):
 					p.call("take_damage", rush_damage)
 					rush_hit_cd = 0.55
 					trigger_impact_juice(shield_center, 4.0, 0.12, 8, COL_NEON)
@@ -249,7 +250,7 @@ func _process_pulse(delta: float) -> void:
 				if pulse_hit_ids.has(bid):
 					continue
 				var rel_x := (body.global_position.x - global_position.x) * float(facing)
-				if rel_x <= reach + 24.0:
+				if rel_x <= reach + 24.0 and Coliseum.reaches(self, global_position + Vector2(0, -46.0), body):
 					pulse_hit_ids.append(bid)
 					body.call("take_damage", pulse_damage)
 	elif pulse_elapsed > pulse_charge_time + pulse_expand_time:

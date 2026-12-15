@@ -313,7 +313,8 @@ func update_field_hits() -> void:
 	for target in Players.alive(get_tree()):
 		if field_hits.has(target):
 			continue
-		if (target.global_position as Vector2).distance_to(field_centre) <= radius + 20.0:
+		if (target.global_position as Vector2).distance_to(field_centre) <= radius + 20.0 \
+				and Coliseum.reaches(self, field_centre, target):
 			field_hits.append(target)
 			target.call("take_damage", field_damage)
 
@@ -383,7 +384,8 @@ func punch_players() -> void:
 		if punch_hits.has(target):
 			continue
 		var offset: Vector2 = target.global_position - fist
-		if offset.x * facing >= -60.0 and absf(offset.x) <= punch_reach and absf(offset.y) <= 100.0:
+		if offset.x * facing >= -60.0 and absf(offset.x) <= punch_reach and absf(offset.y) <= 100.0 \
+				and Coliseum.reaches(self, global_position + Vector2(0, -70.0), target):
 			punch_hits.append(target)
 			target.call("take_damage", punch_damage)
 			Audio.play("boss_slam")
@@ -437,7 +439,9 @@ func land_jump() -> void:
 	Audio.play("boss_slam")
 	spawn_explosion(global_position + Vector2(0, -20), 2.5)
 	for target in Players.alive(get_tree()):
-		if (target.global_position as Vector2).distance_to(global_position + Vector2(0, -50)) <= jump_land_radius:
+		var centre := global_position + Vector2(0, -50)
+		if (target.global_position as Vector2).distance_to(centre) <= jump_land_radius \
+				and Coliseum.reaches(self, centre, target):
 			target.call("take_damage", jump_land_damage)
 	velocity.x = 0.0
 	rest()

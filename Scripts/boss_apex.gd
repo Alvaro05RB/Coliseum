@@ -551,7 +551,7 @@ func check_contact_damage(delta: float) -> void:
 		return
 	var body := Rect2(global_position + Vector2(-55, -210), Vector2(110, 210)).grow(18)
 	for target in Players.alive(get_tree()):
-		if body.has_point(target.global_position):
+		if body.has_point(target.global_position) and Coliseum.reaches(self, get_body_centre(), target):
 			contact_cooldown = 0.8
 			target.call("take_damage", contact_damage)
 			return
@@ -689,7 +689,8 @@ func hit_low(x1: float, x2: float, ground: float, damage: int, already: Array) -
 		var x: float = target.global_position.x
 		var feet: float = target.global_position.y + 64.0
 		if x >= minf(x1, x2) - 60.0 and x <= maxf(x1, x2) + 60.0 \
-				and feet > ground - dash_hit_height and feet < ground + 24.0:
+				and feet > ground - dash_hit_height and feet < ground + 24.0 \
+				and Coliseum.reaches(self, get_body_centre(), target):
 			already.append(target)
 			target.call("take_damage", damage)
 
@@ -751,7 +752,8 @@ func update_waves(delta: float) -> void:
 			var x: float = target.global_position.x
 			var feet: float = target.global_position.y + 64.0
 			if x >= minf(before, wave.x) - 34.0 and x <= maxf(before, wave.x) + 34.0 \
-					and feet > wave.y - wave.height and feet < wave.y + 24.0:
+					and feet > wave.y - wave.height and feet < wave.y + 24.0 \
+					and Coliseum.reaches(self, Vector2(wave.x, wave.y - 20.0), target):
 				wave.hits.append(target)
 				target.call("take_damage", wave.damage)
 	waves = waves.filter(func(w): return w.x > area.position.x and w.x < area.end.x and w.life < 4.0)
@@ -799,7 +801,8 @@ func slam(radius: float, damage: int) -> void:
 	shake(12.0, 0.45)
 	var centre := global_position + Vector2(0, -50)
 	for target in Players.alive(get_tree()):
-		if not hit_list.has(target) and target.global_position.distance_to(centre) <= radius:
+		if not hit_list.has(target) and target.global_position.distance_to(centre) <= radius \
+				and Coliseum.reaches(self, centre, target):
 			hit_list.append(target)
 			target.call("take_damage", damage)
 	var color := AMBER if act == 3 else RED
@@ -1007,7 +1010,8 @@ func update_dive(delta: float) -> void:
 			var before_y := global_position.y
 			global_position += dive_direction * dive_speed * delta
 			for target in Players.alive(get_tree()):
-				if not hit_list.has(target) and target.global_position.distance_to(get_body_centre()) < 95.0:
+				if not hit_list.has(target) and target.global_position.distance_to(get_body_centre()) < 95.0 \
+						and Coliseum.reaches(self, get_body_centre(), target):
 					hit_list.append(target)
 					target.call("take_damage", dive_damage)
 			var ground := floor_y_at(global_position.x, before_y, 0.0)  # lands on platforms too

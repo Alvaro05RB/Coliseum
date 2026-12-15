@@ -88,7 +88,8 @@ func _detonate() -> void:
 	for node in get_tree().get_nodes_in_group("player"):
 		var p := node as Node2D
 		if p != null and p.has_method("take_damage") and not p.get("is_dead"):
-			if p.global_position.distance_to(target_pos) <= explosion_radius:
+			if p.global_position.distance_to(target_pos) <= explosion_radius \
+					and Coliseum.reaches(self, target_pos, p):
 				p.call("take_damage", explosion_damage)
 	if IMPACT_SCENE != null:
 		var fx := IMPACT_SCENE.instantiate() as Node2D

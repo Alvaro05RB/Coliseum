@@ -179,7 +179,7 @@ func hit_area(area: Rect2, damage: int) -> void:
 	flash_left = 0.12
 	var grown := area.grow(22.0)  # roughly the player's half width
 	for target in Players.alive(get_tree()):
-		if grown.has_point(target.global_position):
+		if grown.has_point(target.global_position) and Coliseum.reaches(self, get_body_centre(), target):
 			target.call("take_damage", damage)
 
 

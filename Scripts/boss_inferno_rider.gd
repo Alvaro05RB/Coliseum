@@ -444,7 +444,8 @@ func run_over_players() -> void:
 		if ride_hits.has(target):
 			continue
 		var offset: Vector2 = target.global_position - global_position
-		if absf(offset.x) <= 85.0 and offset.y > -170.0 and offset.y < 20.0:
+		if absf(offset.x) <= 85.0 and offset.y > -170.0 and offset.y < 20.0 \
+				and Coliseum.reaches(self, global_position + Vector2(0, -70), target):
 			ride_hits.append(target)
 			target.call("take_damage", ride_damage)
 

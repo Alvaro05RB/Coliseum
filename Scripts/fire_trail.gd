@@ -52,7 +52,8 @@ func _physics_process(delta: float) -> void:
 		var feet: Vector2 = target.call("get_feet_position")
 		for flame in flames:
 			var offset: Vector2 = feet - flame[0]
-			if absf(offset.x) <= reach.x and absf(offset.y) <= reach.y:
+			if absf(offset.x) <= reach.x and absf(offset.y) <= reach.y \
+					and Coliseum.reaches(self, flame[0] + Vector2(0, -20), target):
 				target.call("take_damage", damage)
 				next_tick[target] = tick
 				break

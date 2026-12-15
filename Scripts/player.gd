@@ -446,6 +446,8 @@ func damage_dashed_enemies() -> void:
 	for body in dash_hitbox.get_overlapping_bodies():
 		if dash_hit_list.has(body) or not body.has_method("take_damage"):
 			continue
+		if not Coliseum.reaches(self, global_position, body):
+			continue  # behind a wall (not added to the list: it can still be hit)
 		dash_hit_list.append(body)
 		if body.get("is_dead"):
 			continue
@@ -591,7 +593,8 @@ func hit_enemies() -> void:
 		if body == self:
 			continue
 		# Any living enemy with a take_damage(amount) function gets hit
-		if body.has_method("take_damage") and not body.get("is_dead"):
+		if body.has_method("take_damage") and not body.get("is_dead") \
+				and Coliseum.reaches(self, global_position, body):
 			Players.last_hitter = player_id
 			Players.last_hit_melee = true
 			body.call("take_damage", attack_damage)
@@ -966,7 +969,7 @@ func explosive_hit(target: Node2D, damage: int) -> void:
 		var body_position: Vector2 = enemy.global_position
 		if enemy.has_method("get_body_centre"):
 			body_position = enemy.call("get_body_centre")
-		if centre.distance_to(body_position) <= explosive_radius:
+		if centre.distance_to(body_position) <= explosive_radius and Coliseum.reaches(self, centre, enemy):
 			Players.last_hitter = player_id
 			enemy.call("take_damage", splash)
 
@@ -1024,7 +1027,7 @@ func rewind_explosion(centre: Vector2) -> void:
 		var body_position: Vector2 = enemy.global_position
 		if enemy.has_method("get_body_centre"):
 			body_position = enemy.call("get_body_centre")
-		if centre.distance_to(body_position) <= rewind_radius:
+		if centre.distance_to(body_position) <= rewind_radius and Coliseum.reaches(self, centre, enemy):
 			Players.last_hitter = player_id
 			Players.last_hit_melee = false
 			enemy.call("take_damage", rewind_damage)

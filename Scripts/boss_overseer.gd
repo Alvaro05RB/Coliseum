@@ -188,7 +188,8 @@ func check_contact_damage() -> void:
 	if state == "overheat" or contact_cooldown > 0:
 		return
 	for target in Players.alive(get_tree()):
-		if global_position.distance_to(target.global_position) < 75:
+		if global_position.distance_to(target.global_position) < 75 \
+				and Coliseum.reaches(self, global_position, target):
 			contact_cooldown = 1.0
 			target.call("take_damage", contact_damage)
 

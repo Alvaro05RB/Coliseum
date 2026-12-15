@@ -437,7 +437,8 @@ func _update_phase2_hazards(delta: float) -> void:
 		pos += vel * delta
 		ph["pos"] = pos
 		ph["rot"] = float(ph["rot"]) + 24.0 * delta
-		if float(ph["life"]) <= 0.0:
+		# It breaks on walls and pillars (it used to fly through them)
+		if float(ph["life"]) <= 0.0 or (coliseum != null and coliseum.is_solid_at(pos)):
 			phantom_hammers.remove_at(i)
 			continue
 		var hit_ids: Array = ph["hit_ids"]
@@ -527,7 +528,7 @@ func _check_cable_shock() -> void:
 		if float(cable_hit_cds.get(pid, 0.0)) > 0.0:
 			continue
 		var closest := Geometry2D.get_closest_point_to_segment(p.global_position, hand_pos, hammer_world_pos)
-		if p.global_position.distance_to(closest) < 20.0:
+		if p.global_position.distance_to(closest) < 20.0 and Coliseum.reaches(self, hand_pos, p):
 			cable_hit_cds[pid] = 0.45
 			p.call("take_damage", cable_shock_damage)
 			_spawn_spark_burst(closest, 8, COL_ALERT)
@@ -1160,7 +1161,7 @@ func _damage_players_in_radius(center: Vector2, radius: float, dmg: int, use_con
 	for node in get_tree().get_nodes_in_group("player"):
 		var p := node as Node2D
 		if p != null and p.has_method("take_damage") and not p.get("is_dead"):
-			if p.global_position.distance_to(center) <= radius:
+			if p.global_position.distance_to(center) <= radius and Coliseum.reaches(self, center, p):
 				p.call("take_damage", dmg)
 				hit_any = true
 	if hit_any:

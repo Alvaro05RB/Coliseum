@@ -955,7 +955,27 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 ## True if a blast at "from" can reach a body at "body": no wall between
 ## them (checked to its middle and to its head, so a low step won't shield it).
 func blast_reaches(from: Vector2, body: Vector2) -> bool:
+	# A blast centred right on the floor: start it just above the floor
+	for i in 4:
+		if not is_solid_at(from):
+			break
+		from.y -= 12.0
 	return has_line_of_sight(from, body) or has_line_of_sight(from, body + Vector2(0, -40))
+
+
+## True if an attack from "from" can reach "target": no wall in between.
+## Measures to the target's body (ground enemies have their origin at the
+## feet) and to its origin, so a body half behind a wall can still be hit.
+## True when there is no coliseum (testing in another scene).
+static func reaches(any_node: Node, from: Vector2, target: Node2D) -> bool:
+	var coliseum := any_node.get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if coliseum == null or not is_instance_valid(target):
+		return true
+	if target.has_method("get_body_centre"):
+		var centre: Vector2 = target.call("get_body_centre")
+		if coliseum.blast_reaches(from, centre):
+			return true
+	return coliseum.blast_reaches(from, target.global_position)
 
 
 ## The open space inside the coliseum (without walls, ceiling and floor),

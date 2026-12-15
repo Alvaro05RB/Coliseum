@@ -56,6 +56,4 @@ func on_attack_frame(frame: int) -> void:
 ## True if no wall stands between him and the body (the sword's hitbox
 ## sticks out far enough to poke through a thin wall or pillar).
 func can_reach(body: Node2D) -> bool:
-	if coliseum == null:
-		return true
-	return coliseum.blast_reaches(get_body_centre(), body.global_position)
+	return Coliseum.reaches(self, get_body_centre(), body)

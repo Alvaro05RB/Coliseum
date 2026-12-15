@@ -205,7 +205,8 @@ func explode(harmful: bool) -> void:
 	Audio.play("explosion")
 	if harmful:
 		for target in Players.alive(get_tree()):
-			if global_position.distance_to(target.global_position) <= explosion_radius:
+			if global_position.distance_to(target.global_position) <= explosion_radius \
+					and Coliseum.reaches(self, global_position, target):
 				target.call("take_damage", explosion_damage)
 
 
