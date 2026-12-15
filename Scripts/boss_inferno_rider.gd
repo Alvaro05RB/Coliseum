@@ -623,6 +623,11 @@ func start_portal_ride() -> void:
 	entry_portal.call("open")
 	follow_player_with_exit()
 	ride_dir = facing
+	# The floor it rides on now (update_ride stops at its ends; old values
+	# from an earlier ride made it vanish before reaching the portal)
+	var limits := get_floor_limits(global_position)
+	ride_min_x = limits.x
+	ride_max_x = limits.y
 	ride_hits.clear()
 	sprite.play("ride")
 	sprite.speed_scale = 2.0

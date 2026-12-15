@@ -395,6 +395,38 @@ func get_moves(cell: Vector2i) -> Array:
 	return moves
 
 
+## Jumps longer than max_jump_distance, for enemy navigation only (the map
+## validation keeps the safe limit). Enemies jump like the player, and a
+## jump crosses a 4-tile gap (5 cells, up to 2 tiles higher): without these,
+## enemies walked down and around instead of jumping it.
+## (Worked out from enemy_base.gd's jump(): max jump speed 640, air speed
+## 360, gravity 980; tested in game. 6 cells sometimes fell short.)
+## The arc goes higher than a short jump, so it needs one more tile of
+## headroom along the way.
+func get_long_jumps(cell: Vector2i, known: Array) -> Array:
+	var jumps: Array = []
+	for dx in [-5, 5]:
+		for dy in range(-2, max_jump_height + 1):
+			var target := Vector2i(cell.x + dx, cell.y + dy)
+			if known.has(target) or not is_standable(target.x, target.y):
+				continue
+			if jump_path_clear(cell, target) and long_jump_headroom(cell, target):
+				jumps.append(target)
+	return jumps
+
+
+## The tile above the body is free all along the sideways part of the jump.
+func long_jump_headroom(from: Vector2i, to: Vector2i) -> bool:
+	var row := mini(from.y, to.y) - player_height_tiles
+	var step := 1 if to.x > from.x else -1
+	var x := from.x
+	while x != to.x:
+		x += step
+		if not is_inside(x, row) or grid[row][x] == SOLID:
+			return false
+	return true
+
+
 ## Drops straight down from (x, y). Returns the landing cell or (-1, -1).
 func fall_from(x: int, y: int) -> Vector2i:
 	var feet := y
@@ -1015,6 +1047,7 @@ func clear_navigation() -> void:
 func build_navigation() -> void:
 	for cell in reachable:
 		var moves := get_moves(cell)
+		moves.append_array(get_long_jumps(cell, moves))
 		nav_moves[cell] = moves
 		# Also remember the moves backwards (needed by the distance field)
 		for target in moves:

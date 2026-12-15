@@ -155,7 +155,8 @@ func _on_animation_finished() -> void:
 				sprite.play("idle")
 		"death":
 			await get_tree().create_timer(0.4).timeout
-			if not is_inside_tree():
+			# Wiped and reused from the pool while it waited: it's alive now
+			if not is_inside_tree() or not is_dead:
 				return
 			if is_instance_valid(spawner):
 				spawner.call("release", self)

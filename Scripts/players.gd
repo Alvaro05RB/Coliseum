@@ -59,18 +59,22 @@ static func uses_keyboard(id: int) -> bool:
 	return count < 2 or devices.get(id, "keyboard") == "keyboard"
 
 
-## The gamepad this player uses (0 = first pad), or -1 for none. Alone,
-## P1 also has the first pad.
+## The gamepad device id this player uses, or -1 for none. Alone, P1 also
+## has the first pad. Pads go in connection order; Godot's device ids are
+## not always 0 and 1 (a pad plugged in again can get another id).
 static func pad_for(id: int) -> int:
-	if count < 2:
-		return 0 if id == 1 else -1
-	if devices.get(id, "keyboard") != "gamepad":
-		return -1
 	var index := 0
-	for other in range(1, id):
-		if devices.get(other, "keyboard") == "gamepad":
-			index += 1
-	return index
+	if count < 2:
+		if id != 1:
+			return -1
+	else:
+		if devices.get(id, "keyboard") != "gamepad":
+			return -1
+		for other in range(1, id):
+			if devices.get(other, "keyboard") == "gamepad":
+				index += 1
+	var pads := Input.get_connected_joypads()
+	return pads[index] if index < pads.size() else -1
 
 
 static func name_of(id: int) -> String:

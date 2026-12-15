@@ -17,6 +17,7 @@ var start_button: Button = null
 var controls_hint: Label = null
 var wanted_count: int = 2
 var stick_ready: bool = true
+var stick_ready_y: bool = true  # the start menu's up/down (apart from left/right)
 
 
 func _ready() -> void:
@@ -321,9 +322,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		if absf(event.axis_value) < 0.5:
-			stick_ready = true
-		elif stick_ready:
-			stick_ready = false
+			stick_ready_y = true
+		elif stick_ready_y:
+			stick_ready_y = false
 			step_menu_focus(1 if event.axis_value > 0.0 else -1)
 			get_viewport().set_input_as_handled()
 
