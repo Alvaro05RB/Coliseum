@@ -29,7 +29,8 @@ func think() -> void:
 		return
 
 	var to_player := player.global_position - get_body_centre()
-	if absf(to_player.x) <= attack_range and absf(to_player.y) <= max_attack_height:
+	var close := absf(to_player.x) <= attack_range and absf(to_player.y) <= max_attack_height
+	if close and can_reach(player):
 		face_player()
 		if cooldown_left <= 0:
 			start_attack()
@@ -48,5 +49,13 @@ func on_attack_frame(frame: int) -> void:
 		return
 	Audio.play("enemy_slash")
 	for body in attack_hitbox.get_overlapping_bodies():
-		if body.has_method("take_damage"):
+		if body.has_method("take_damage") and can_reach(body):
 			body.call("take_damage", slash_damage)
+
+
+## True if no wall stands between him and the body (the sword's hitbox
+## sticks out far enough to poke through a thin wall or pillar).
+func can_reach(body: Node2D) -> bool:
+	if coliseum == null:
+		return true
+	return coliseum.blast_reaches(get_body_centre(), body.global_position)
