@@ -43,6 +43,16 @@ func _ready() -> void:
 		get_tree().paused = false
 
 
+## The mouse button attacks: while playing, the cursor is hidden and kept
+## inside the window (a click outside it lost the focus and the attack).
+## Menus (start, pause, victory) pause the game and show it again.
+func _process(_delta: float) -> void:
+	var in_menu := get_tree().paused or menu_layer != null or pause_layer != null
+	var wanted := Input.MOUSE_MODE_VISIBLE if in_menu else Input.MOUSE_MODE_CONFINED_HIDDEN
+	if Input.mouse_mode != wanted:
+		Input.mouse_mode = wanted
+
+
 func create_score_labels(hud: CanvasLayer) -> void:
 	for id in range(1, Players.count + 1):
 		var label := Label.new()

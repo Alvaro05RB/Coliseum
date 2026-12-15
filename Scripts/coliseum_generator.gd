@@ -976,7 +976,8 @@ func is_solid_at(world_position: Vector2) -> bool:
 ## solid block. Checks points along the line every 16 pixels.
 ## (One-way platforms don't block: projectiles fly through them.)
 func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
-	var steps := int(from.distance_to(to) / 16.0)
+	# At least the middle point is checked (a line under 32 px had none)
+	var steps := maxi(int(from.distance_to(to) / 16.0), 2)
 	for i in range(1, steps):
 		var point := from.lerp(to, float(i) / steps)
 		if is_solid_at(point):
