@@ -132,6 +132,7 @@ var hp_multiplier: float = 1.0
 var player: Node2D = null
 ## Which player it is after: it switches between attacks in co-op.
 var targeting := BossTarget.new()
+var unstuck := BossUnstuck.new()  # gets it out of pits (boss_unstuck.gd)
 var coliseum: Coliseum = null
 var boss_bar: ProgressBar = null
 var boss_panel: Control = null
@@ -207,6 +208,8 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 			move_and_slide()
 		return
+
+	unstuck.update(self, player, delta)
 
 	# Safety net: no attack lasts this long, so something went wrong
 	# (stuck against a wall, a portal that vanished...): back to riding.
@@ -327,10 +330,30 @@ func player_out_of_reach() -> bool:
 	return on_floor and absf(get_player_feet().y - global_position.y) > TILE * 1.5
 
 
+## Out of the warp (see BossUnstuck): bursts out riding at the player.
+func on_warp_arrive() -> void:
+	spawn_explosion(global_position + Vector2(0, -70), 2.0)
+	var dir := 1 if player.global_position.x > global_position.x else -1
+	start_ride(dir, 3.0)
+
+
 func choose_attack() -> void:
 	# Co-op: maybe go after the other player now
 	player = targeting.retarget(get_tree())
 	face_player()
+	# Lured into a pit between two walls: portal out to the player (or warp,
+	# if there is no room for a portal there)
+	if unstuck.is_trapped():
+		unstuck.trapped_for = 0.0
+		last_attack = "chase"
+		if pick_exit_spot(global_position, true) != Vector2.INF:
+			start_portal(0, true)
+			return
+		var spot := unstuck.find_spot(self, player)
+		if spot != Vector2.INF:
+			spawn_explosion(global_position + Vector2(0, -70), 2.0)
+			unstuck.warp(self, spot, Color(1.4, 0.55, 0.25), on_warp_arrive)
+			return
 	if player_out_of_reach() and last_attack != "chase":
 		last_attack = "chase"
 		start_portal(0, true)

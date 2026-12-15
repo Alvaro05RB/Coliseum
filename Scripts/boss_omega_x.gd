@@ -104,6 +104,7 @@ var hp_multiplier: float = 1.0
 var player: Node2D = null
 ## Which player it is after: it switches between attacks in co-op.
 var targeting := BossTarget.new()
+var unstuck := BossUnstuck.new()  # gets it out of pits (boss_unstuck.gd)
 var coliseum: Coliseum = null
 var boss_bar: ProgressBar = null
 var boss_panel: Control = null
@@ -150,6 +151,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, 900.0 * delta)
 		move_and_slide()
 		return
+	unstuck.update(self, player, delta)
 
 	# Safety net: no attack lasts this long, so something went wrong
 	if state_time > stuck_time and not state in ["dying"]:
@@ -235,6 +237,14 @@ func update_walk() -> void:
 func choose_attack() -> void:
 	player = targeting.retarget(get_tree())  # co-op: maybe the other player now
 	face_player()
+	# Lured into a pit between two walls: warp out next to the player
+	if unstuck.is_trapped():
+		var spot := unstuck.find_spot(self, player)
+		if spot != Vector2.INF:
+			spawn_explosion(global_position + Vector2(0, -70), 2.5)
+			Audio.play("boss_charge")
+			unstuck.warp(self, spot, Color(1.0, 0.4, 0.9), on_warp_arrive)
+			return
 	var feet := get_player_feet()
 	var dx := absf(feet.x - global_position.x)
 	var same_floor := absf(feet.y - global_position.y) < 80.0
@@ -276,6 +286,15 @@ func choose_attack() -> void:
 			start_jump(blocked)
 		"walk":
 			set_state("walk", 0.9)
+
+
+## Out of the warp: a burst where it lands, and a force field right away
+## (the player had the warning to get clear).
+func on_warp_arrive() -> void:
+	spawn_explosion(global_position + Vector2(0, -70), 2.5)
+	Audio.play("boss_slam")
+	face_player()
+	start_field_charge()
 
 
 # ---------------------------------------------------------------------------

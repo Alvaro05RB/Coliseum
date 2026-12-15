@@ -161,6 +161,7 @@ var up_sparks: Array = []
 var player: Player = null
 ## Which player it is after: it switches between attacks in co-op.
 var targeting := BossTarget.new()
+var unstuck := BossUnstuck.new()  # gets it out of pits (boss_unstuck.gd)
 var coliseum: Coliseum = null
 var boss_panel: Control = null
 var boss_hp_bar: ProgressBar = null
@@ -308,6 +309,8 @@ func _physics_process(delta: float) -> void:
 	player = targeting.update(get_tree(), global_position, delta) as Player
 	if coliseum == null:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if player != null and not player.is_dead:
+		unstuck.update(self, player, delta)
 
 	thor_cooldown_left = maxf(thor_cooldown_left - delta, 0.0)
 	overheat_cd_left = maxf(overheat_cd_left - delta, 0.0)
@@ -599,6 +602,15 @@ func _process_approach(delta: float) -> void:
 		# Co-op: maybe go after the other player with this attack
 		player = targeting.retarget(get_tree()) as Player
 		_face_player()
+		# Lured into a pit between two walls: warp out next to the player
+		if unstuck.is_trapped() and not hammer_detached:
+			var spot := unstuck.find_spot(self, player)
+			if spot != Vector2.INF:
+				_spawn_fx(global_position + Vector2(0, -70.0), COL_NEON, 2.5)
+				_spawn_spark_burst(global_position + Vector2(0, -60.0), 14, COL_NEON)
+				Audio.play("boss_charge")
+				unstuck.warp(self, spot, COL_NEON, _on_warp_arrive)
+				return
 		var choice := _pick_next_attack(player.global_position)
 		match choice:
 			"OVERHEAT":
@@ -609,6 +621,16 @@ func _process_approach(delta: float) -> void:
 				_enter_magnet_pull()
 			_:
 				_enter_thor_throw()
+
+
+## Out of the warp (see BossUnstuck): lands with a slam, then walks again.
+func _on_warp_arrive() -> void:
+	Audio.play("boss_slam")
+	_trigger_camera_shake(7.0, 0.2)
+	_spawn_fx(global_position + Vector2(0, -40.0), COL_NEON, 2.0)
+	_spawn_spark_burst(global_position + Vector2(0, -10.0), 14, COL_NEON)
+	_face_player()
+	_enter_approach(0.6)
 
 
 func _pick_next_attack(player_pos: Vector2) -> String:
