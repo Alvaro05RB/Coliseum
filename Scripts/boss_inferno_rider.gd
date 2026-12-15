@@ -351,7 +351,17 @@ func choose_attack() -> void:
 			options = ["fireball", "minigun", "hellride", "hellride", "slam", "slam"]
 			if same_floor:
 				options += ["charge", "charge"]
-	options = options.filter(func(o: String) -> bool: return o != last_attack)
+	if not can_see_player():
+		# A wall is in the way: shooting would only hit the wall. Ride
+		# around it or portal to the player instead.
+		options = options.filter(func(o: String) -> bool: return o not in ["fireball", "minigun"])
+		if options.is_empty() or (randf() < 0.6 and last_attack != "chase"):
+			last_attack = "chase"
+			start_portal(0, true)
+			return
+	var picked := options.filter(func(o: String) -> bool: return o != last_attack)
+	if not picked.is_empty():
+		options = picked
 	var attack: String = options.pick_random()
 	last_attack = attack
 	match attack:
@@ -488,7 +498,8 @@ func start_fireball() -> void:
 
 func throw_fireballs() -> void:
 	Audio.play("plasma_shot")
-	var aim := (get_aim_point(0.35) - muzzle.global_position).normalized()
+	var from := get_shot_origin()
+	var aim := (get_aim_point(0.35) - from).normalized()
 	var angles: Array = [0.0]
 	if phase == 3:
 		angles = [-10.0, 10.0]
@@ -496,7 +507,7 @@ func throw_fireballs() -> void:
 		var fireball := Area2D.new()
 		fireball.set_script(FIREBALL_SCRIPT)
 		get_tree().current_scene.add_child(fireball)
-		fireball.global_position = muzzle.global_position
+		fireball.global_position = from
 		fireball.call("launch", aim.rotated(deg_to_rad(angle)), fireball_speed, phase >= 2)
 
 
@@ -540,7 +551,7 @@ func fire_bullet(direction: Vector2) -> void:
 	Audio.play("bolt_shoot")
 	var bullet := bullet_scene.instantiate() as Node2D
 	get_tree().current_scene.add_child(bullet)
-	bullet.global_position = muzzle.global_position
+	bullet.global_position = get_shot_origin()
 	bullet.modulate = Color(1.4, 0.55, 0.25)  # fire
 	bullet.scale = Vector2(0.8, 0.8)
 	bullet.call("launch", direction, bullet_speed, bullet_damage)
@@ -586,6 +597,7 @@ func start_portal_ride() -> void:
 		recover()  # also closes the exit portal (it used to stay open)
 		return
 	entry_portal.call("open")
+	follow_player_with_exit()
 	ride_dir = facing
 	ride_hits.clear()
 	sprite.play("ride")
@@ -594,6 +606,26 @@ func start_portal_ride() -> void:
 	if phase >= 2:
 		start_trail()
 	set_state("portal_in", 2.0)
+
+
+## The player moved away from the exit while it revved (or went to another
+## floor): the exit portal moves to them. The new exit is still shown for
+## the full warning before it comes out (see enter_portal).
+func follow_player_with_exit() -> void:
+	if coliseum == null or player == null or not is_instance_valid(player):
+		return
+	var dx := absf(exit_position.x - player.global_position.x)
+	var player_row := coliseum.get_standing_cell(get_player_feet()).y
+	var exit_row := coliseum.get_standing_cell(exit_position).y
+	if dx < 480.0 and absi(player_row - exit_row) <= 1:
+		return
+	var spot := pick_exit_spot(global_position, true)
+	if spot == Vector2.INF:
+		return
+	if is_instance_valid(exit_portal):
+		exit_portal.call("close")
+	exit_portal = spawn_portal(spot)
+	exit_position = spot
 
 
 ## Reached the entry portal: vanish, and come out of the exit portal.
@@ -673,18 +705,21 @@ func close_portals() -> void:
 
 
 ## A floor spot for an exit portal: room for the bike, a floor long enough
-## to ride on, away from where it is now, and close to the player's level.
+## to ride on, away from where it is now, near the player (same floor first,
+## with a clear view of them).
 ## "chase": close to the player (it is catching up with them).
 ## Vector2.INF if there is none.
 func pick_exit_spot(from: Vector2, chase: bool = false) -> Vector2:
-	# Sideways distance from the player: allowed range and the ideal one
-	var min_dx := 180.0 if chase else 220.0
-	var max_dx := 400.0 if chase else 760.0
-	var best_dx := 260.0 if chase else 420.0
+	# Sideways distance from the player: allowed range and the ideal one.
+	# Always close to them: it comes out of the portal riding at them.
+	var min_dx := 170.0 if chase else 200.0
+	var max_dx := 380.0 if chase else 460.0
+	var best_dx := 240.0 if chase else 300.0
 	if coliseum == null:
 		return Vector2.INF
 	var player_cell := coliseum.get_standing_cell(get_player_feet())
 	var scored: Array = []
+	var fallback: Array = []  # spots it can't see the player from
 	for key in coliseum.reachable:
 		var cell: Vector2i = key
 		if not coliseum.is_empty(cell.x, cell.y - 2):
@@ -698,12 +733,18 @@ func pick_exit_spot(from: Vector2, chase: bool = false) -> Vector2:
 		var dx := absf(where.x - player.global_position.x)
 		if dx < min_dx or dx > max_dx:
 			continue
-		var score := absi(cell.y - player_cell.y) * 3.0 + absf(dx - best_dx) / TILE
-		scored.append([score, where])
+		# Same floor as the player first, then the ideal distance
+		var score := absi(cell.y - player_cell.y) * 6.0 + absf(dx - best_dx) / TILE
+		if coliseum.blast_reaches(where + Vector2(0, -92), player.global_position):
+			scored.append([score, where])
+		else:
+			fallback.append([score, where])
+	if scored.is_empty():
+		scored = fallback
 	if scored.is_empty():
 		return Vector2.INF
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	return scored[randi() % mini(4, scored.size())][1]
+	return scored[randi() % mini(2, scored.size())][1]
 
 
 # ---------------------------------------------------------------------------
@@ -735,8 +776,12 @@ func land_slam() -> void:
 	Audio.play("boss_slam")
 	spawn_explosion(global_position + Vector2(0, -20), 3.0)
 	for target in Players.alive(get_tree()):
-		if target.global_position.distance_to(global_position + Vector2(0, -50)) <= slam_radius:
-			target.call("take_damage", slam_damage)
+		var center := global_position + Vector2(0, -50)
+		if target.global_position.distance_to(center) > slam_radius:
+			continue
+		if coliseum != null and not coliseum.blast_reaches(center, target.global_position):
+			continue  # behind a wall
+		target.call("take_damage", slam_damage)
 	for dir in [-1, 1]:
 		var wave := Node2D.new()
 		wave.set_script(WAVE_SCRIPT)
@@ -865,6 +910,24 @@ func get_aim_point(lead: float) -> Vector2:
 	if moving is Vector2:
 		ahead = ((moving as Vector2) * lead).limit_length(120.0)
 	return player.global_position + ahead
+
+
+## Where its shots start: the gun, unless the gun pokes into a wall
+## (then from its body, so shots can't start on the other side of it).
+func get_shot_origin() -> Vector2:
+	var body := global_position + Vector2(0, -92)
+	if coliseum != null and not coliseum.has_line_of_sight(body, muzzle.global_position):
+		return body
+	if coliseum != null and coliseum.is_solid_at(muzzle.global_position):
+		return body
+	return muzzle.global_position
+
+
+## True if nothing solid stands between its gun and the player.
+func can_see_player() -> bool:
+	if coliseum == null:
+		return true
+	return coliseum.blast_reaches(get_shot_origin(), player.global_position)
 
 
 func get_player_feet() -> Vector2:

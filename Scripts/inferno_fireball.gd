@@ -80,6 +80,13 @@ func _physics_process(delta: float) -> void:
 		if target.global_position.distance_to(global_position) <= touch_radius + 20.0:
 			touched = true
 	var hit_wall := coliseum != null and coliseum.is_solid_at(global_position)
+	if hit_wall:
+		# Explode on the near side of the wall (not inside it), so the
+		# blast can't reach players behind it
+		for i in 4:
+			position -= direction * 8.0
+			if not coliseum.is_solid_at(global_position):
+				break
 	if touched or hit_wall or time_alive >= fuse_time:
 		detonate()
 
@@ -107,8 +114,11 @@ func detonate() -> void:
 	blast_radius = lerpf(min_blast_radius, max_blast_radius, growth)
 	var damage := int(lerpf(min_damage, max_damage, growth))
 	for target in Players.alive(get_tree()):
-		if target.global_position.distance_to(global_position) <= blast_radius:
-			target.call("take_damage", damage)
+		if target.global_position.distance_to(global_position) > blast_radius:
+			continue
+		if coliseum != null and not coliseum.blast_reaches(global_position, target.global_position):
+			continue  # behind a wall
+		target.call("take_damage", damage)
 	Audio.play("explosion")
 	if split:
 		throw_bolts()
@@ -120,6 +130,8 @@ func throw_bolts() -> void:
 	var target := Players.nearest(get_tree(), global_position)
 	if target == null or bolt_scene == null:
 		return
+	if coliseum != null and not coliseum.has_line_of_sight(global_position, target.global_position):
+		return  # they would only hit the wall
 	var aim := (target.global_position - global_position).normalized()
 	for angle in [-25.0, 0.0, 25.0]:
 		var bolt := bolt_scene.instantiate() as Node2D

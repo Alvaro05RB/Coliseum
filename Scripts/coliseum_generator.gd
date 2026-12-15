@@ -952,6 +952,12 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
+## True if a blast at "from" can reach a body at "body": no wall between
+## them (checked to its middle and to its head, so a low step won't shield it).
+func blast_reaches(from: Vector2, body: Vector2) -> bool:
+	return has_line_of_sight(from, body) or has_line_of_sight(from, body + Vector2(0, -40))
+
+
 ## The open space inside the coliseum (without walls, ceiling and floor),
 ## in world coordinates. Used to keep flying enemies inside.
 func get_inner_rect() -> Rect2:
