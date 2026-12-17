@@ -387,7 +387,7 @@ animations = [{
 }],
 "loop": 1,
 "name": &"Melee_Run",
-"speed": 10.0
+"speed": 12.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -503,7 +503,7 @@ animations = [{
 }],
 "loop": 1,
 "name": &"Ranged_Run",
-"speed": 10.0
+"speed": 12.0
 }, {
 "frames": [{
 "duration": 1.0,

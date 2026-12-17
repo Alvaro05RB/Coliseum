@@ -20,6 +20,7 @@ static func calculate(player: Node, fight_time: float, uptime: float, min_hp: in
 	var average_dps := (melee_dps + ranged_dps) / 2.0
 	var hp_needed := average_dps * uptime * fight_time * Players.hp_scale()
 	var hp := maxi(int(round(hp_needed / 50.0)) * 50, min_hp)  # rounded to 50
+	hp = maxi(int(round(hp * Players.boss_hp_scale() / 50.0)) * 50, 50)
 	hp = int(round(hp * multiplier / 50.0)) * 50
 	print("%s HP: %d (x%.2f, player DPS: melee %.0f, ranged %.0f)" % [boss_name, hp, multiplier, melee_dps, ranged_dps])
 	return hp

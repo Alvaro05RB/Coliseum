@@ -12,6 +12,7 @@ var victory_open: bool = false  # the pause layer is the victory screen
 var player_edits: Dictionary = {}
 var player_rows: Dictionary = {}
 var count_selector: OptionButton = null
+var difficulty_selector: OptionButton = null
 var device_buttons: Dictionary = {}  # player id -> KEYBOARD / GAMEPAD button
 var wanted_devices: Dictionary = {}
 var start_button: Button = null
@@ -232,6 +233,19 @@ func show_menu() -> void:
 	mode_row.add_child(count_selector)
 	box.add_child(mode_row)
 
+	var difficulty_row := HBoxContainer.new()
+	difficulty_row.add_theme_constant_override("separation", 8)
+	var difficulty_label := Label.new()
+	difficulty_label.text = "DIFFICULTY"
+	difficulty_row.add_child(difficulty_label)
+	difficulty_selector = OptionButton.new()
+	difficulty_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	difficulty_selector.add_item("NORMAL")
+	difficulty_selector.add_item("TRYHARD")
+	difficulty_selector.select(1 if Players.difficulty == "tryhard" else 0)
+	difficulty_row.add_child(difficulty_selector)
+	box.add_child(difficulty_row)
+
 	wanted_devices = Players.devices.duplicate()
 	player_edits.clear()
 	player_rows.clear()
@@ -336,6 +350,7 @@ func start_game() -> void:
 	Players.menu_done = true
 	var changed := wanted_count != Players.count
 	Players.count = wanted_count
+	Players.difficulty = "tryhard" if difficulty_selector.selected == 1 else "normal"
 	for id in wanted_devices:
 		Players.devices[id] = wanted_devices[id]
 	Players.save_config()
@@ -363,9 +378,9 @@ func _input(event: InputEvent) -> void:
 	var viewport := get_viewport()
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_DPAD_LEFT:
-			choose_mode(wanted_count - 1)
+			navigate_menu_horizontal(-1)
 		elif event.button_index == JOY_BUTTON_DPAD_RIGHT:
-			choose_mode(wanted_count + 1)
+			navigate_menu_horizontal(1)
 		elif event.button_index == JOY_BUTTON_DPAD_UP:
 			step_menu_focus(-1)
 		elif event.button_index == JOY_BUTTON_DPAD_DOWN:
@@ -388,7 +403,7 @@ func _input(event: InputEvent) -> void:
 			stick_ready = true
 		elif stick_ready:
 			stick_ready = false
-			choose_mode(wanted_count + (1 if event.axis_value > 0.0 else -1))
+			navigate_menu_horizontal(1 if event.axis_value > 0.0 else -1)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		if absf(event.axis_value) < 0.5:
@@ -399,10 +414,18 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func navigate_menu_horizontal(direction: int) -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == difficulty_selector:
+		difficulty_selector.select(wrapi(difficulty_selector.selected + direction, 0, difficulty_selector.item_count))
+	else:
+		choose_mode(wanted_count + direction)
+
+
 ## Gamepad up/down in the start menu: moves between the device buttons and
 ## START (the name fields are skipped: they need a keyboard anyway).
 func step_menu_focus(step: int) -> void:
-	var stops: Array = []
+	var stops: Array = [count_selector, difficulty_selector]
 	for id in range(1, 5):
 		var button := device_buttons.get(id) as Button
 		if button != null and button.is_visible_in_tree():

@@ -626,7 +626,8 @@ func take_damage(amount: int) -> void:
 	if shield_hits > 0:
 		block_with_shield()
 		return
-	hp = maxi(hp - amount, 0)
+	var scaled_damage := maxi(roundi(float(amount) * Players.enemy_damage_scale()), 1)
+	hp = maxi(hp - scaled_damage, 0)
 	update_hp_bar()
 
 	# Quick red flash

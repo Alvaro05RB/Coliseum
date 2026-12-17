@@ -136,6 +136,7 @@ var boss_active: bool:
 var boss_panels: Array = []        # the HP bar panels in the HUD
 var panel_owners: Dictionary = {}  # panel -> boss using it
 var banner_tween: Tween = null
+var power_ups_since_first_aid: int = 0
 
 
 func _ready() -> void:
@@ -598,14 +599,21 @@ func get_max_power_ups() -> int:
 func pick_power_up_kind() -> String:
 	var chance := endless_first_aid_chance if is_endless() else first_aid_chance
 	chance = minf(chance + maxf(float(Players.count - 2), 0.0) * 0.05, 0.8)
-	if randf() < chance:
+	chance = maxf(chance, Players.first_aid_chance_scale())
+	var pity_limit := 4 if Players.difficulty == "tryhard" else 2
+	if power_ups_since_first_aid >= pity_limit:
+		power_ups_since_first_aid = 0
 		return "first_aid"
+	if randf() < chance:
+		power_ups_since_first_aid = 0
+		return "first_aid"
+	power_ups_since_first_aid += 1
 	return ["shield", "piercing", "blood_hunt", "explosive"].pick_random()
 
 
 ## Enemies get scaled HP in co-op and more every endless cycle.
 func get_enemy_hp_multiplier() -> float:
-	var multiplier := Players.enemy_hp_scale()
+	var multiplier := Players.enemy_hp_scale() * Players.enemy_hp_difficulty_scale()
 	if is_endless():
 		multiplier *= 1.0 + endless_cycle * endless_enemy_hp_growth
 	return multiplier

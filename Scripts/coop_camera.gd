@@ -56,7 +56,13 @@ func _physics_process(delta: float) -> void:
 
 	var view := get_viewport_rect().size
 	var needed := rect.size + margin * 2.0
-	var wanted := clampf(minf(view.x / needed.x, view.y / needed.y), min_zoom, max_zoom)
+	var zoom_for_players := minf(view.x / needed.x, view.y / needed.y)
+	var arena_fit_zoom := max_zoom
+	if coliseum != null:
+		var arena_size := Vector2(coliseum.width, coliseum.height) * Coliseum.TILE_SIZE
+		arena_fit_zoom = minf(view.x / arena_size.x, view.y / arena_size.y)
+	var effective_min_zoom := minf(min_zoom, arena_fit_zoom)
+	var wanted := clampf(zoom_for_players, effective_min_zoom, max_zoom)
 	zoom = zoom.lerp(Vector2(wanted, wanted), minf(zoom_speed * delta, 1.0))
 
 	if Players.count > 1:

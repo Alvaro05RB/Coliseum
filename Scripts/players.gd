@@ -29,6 +29,7 @@ const P1_ARROWS := {
 const CONFIG_PATH := "user://players.cfg"
 
 static var count: int = 2
+static var difficulty: String = "normal"
 static var names: Dictionary = {1: "P1", 2: "P2", 3: "P3", 4: "P4"}
 ## "keyboard" or "gamepad" for each player (chosen in the start menu).
 ## Gamepads go to gamepad players in order of player id. Playing alone, P1
@@ -49,6 +50,9 @@ static func load_config() -> void:
 	if file.load(CONFIG_PATH) != OK:
 		return
 	count = clampi(int(file.get_value("mode", "count", count)), 1, 4)
+	difficulty = str(file.get_value("mode", "difficulty", difficulty))
+	if difficulty not in ["normal", "tryhard"]:
+		difficulty = "normal"
 	for id in range(1, 5):
 		names[id] = str(file.get_value("names", str(id), names[id]))
 		var device := str(file.get_value("devices", str(id), devices[id]))
@@ -58,6 +62,7 @@ static func load_config() -> void:
 static func save_config() -> void:
 	var file := ConfigFile.new()
 	file.set_value("mode", "count", count)
+	file.set_value("mode", "difficulty", difficulty)
 	for id in range(1, 5):
 		file.set_value("names", str(id), names[id])
 		file.set_value("devices", str(id), devices[id])
@@ -127,6 +132,22 @@ static func action_for(player_id: int, action: String) -> StringName:
 
 static func hp_scale() -> float:
 	return 1.0 + 0.75 * float(count - 1)
+
+
+static func boss_hp_scale() -> float:
+	return 0.72 if difficulty == "normal" else 1.0
+
+
+static func enemy_damage_scale() -> float:
+	return 0.85 if difficulty == "normal" else 1.3
+
+
+static func enemy_hp_difficulty_scale() -> float:
+	return 0.9 if difficulty == "normal" else 1.15
+
+
+static func first_aid_chance_scale() -> float:
+	return 0.5 if difficulty == "normal" else 0.3
 
 
 static func enemy_count_scale() -> float:
