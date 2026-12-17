@@ -14,9 +14,11 @@
 
 ### Rendimiento
 
-No encontré un límite declarado de 25 FPS ni cambios de `Engine.time_scale` en el código revisado. La conexión MCP confirmó Godot 4.7.2 y la escena principal; su informe no pudo ejecutar el análisis de scripts porque no encontró el binario de Godot. Por tanto, los 25 FPS no están medidos desde esta revisión y no atribuyo una causa definitiva.
+No encontré un límite declarado de FPS ni cambios de `Engine.time_scale` en el código revisado. Ejecuté un benchmark gráfico temporal en Godot 4.7.2 con una ventana de 60 Hz y VSync desactivado: con el juego y la oleada de fase 1 dio 32 FPS de mediana, 30 FPS en el percentil 10, 1,75 ms de física y 36 draw calls. Al retirar la escena del juego, el benchmark vacío siguió en 37 FPS de mediana y 30 FPS en el percentil 10, con 0,15 ms de física y 0 draw calls. La escena del juego solo reduce unos 5 FPS; la limitación principal persiste sin ella, fuera de la simulación del juego.
 
-Hay candidatos que conviene medir con el profiler durante una oleada concurrida: varios enemigos vuelven a recorrer el grupo completo de enemigos para separación y colisiones entre aliados, y algunos actores/dibujos personalizados llaman a `queue_redraw()` cada frame. El coste puede crecer con el número de enemigos, pero hace falta medirlo antes de optimizar.
+La medición no apunta a pathfinding ni a física como causa. No identifica aún qué componente externo limita el bucle gráfico del proceso (por ejemplo, el compositor/controlador de pantalla o el entorno del editor), pero demuestra que optimizar enemigos no resolvería por sí solo el suelo de ~30 FPS. No se encontró un tope de FPS del proyecto y el benchmark confirmó `Engine.max_fps = 0`.
+
+Hay candidatos que podrían añadir coste durante una oleada concurrida: varios enemigos recorren el grupo completo de enemigos para separación y colisiones entre aliados, y algunos actores/dibujos personalizados llaman a `queue_redraw()` cada frame. En la prueba base no dominaron el resultado frente al benchmark vacío. Una comparación con una oleada densa sigue siendo necesaria para medir su coste incremental.
 
 ### Jefes, curación y dificultad
 
