@@ -1,35 +1,25 @@
 class_name Players
 extends RefCounted
 
-const PLAYER_KEYS := {
-	2: {
-		"p2_move_left": KEY_LEFT,
-		"p2_move_right": KEY_RIGHT,
-		"p2_jump": KEY_UP,
-		"p2_attack": KEY_PERIOD,
-		"p2_dash": KEY_SLASH,
-		"p2_rewind": KEY_COMMA,
-	},
-	3: {
-		"p3_move_left": KEY_F, "p3_move_right": KEY_H, "p3_jump": KEY_T,
-		"p3_attack": KEY_G, "p3_dash": KEY_R, "p3_rewind": KEY_V,
-	},
-	4: {
-		"p4_move_left": KEY_N, "p4_move_right": KEY_M, "p4_jump": KEY_Y,
-		"p4_attack": KEY_U, "p4_dash": KEY_O, "p4_rewind": KEY_P,
-	},
-}
-
 const P1_ARROWS := {
 	"move_left": KEY_LEFT,
 	"move_right": KEY_RIGHT,
 	"jump": KEY_UP,
 }
 
+const PLAYER_ACTIONS := ["move_left", "move_right", "jump", "attack", "dash", "rewind"]
+const DEFAULT_KEY_BINDINGS := {
+	1: {"move_left": KEY_A, "move_right": KEY_D, "jump": KEY_W, "attack": KEY_J, "dash": KEY_SHIFT, "rewind": KEY_C},
+	2: {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "jump": KEY_UP, "attack": KEY_PERIOD, "dash": KEY_SLASH, "rewind": KEY_COMMA},
+	3: {"move_left": KEY_F, "move_right": KEY_H, "jump": KEY_T, "attack": KEY_G, "dash": KEY_R, "rewind": KEY_V},
+	4: {"move_left": KEY_N, "move_right": KEY_M, "jump": KEY_Y, "attack": KEY_U, "dash": KEY_O, "rewind": KEY_P},
+}
+
 const CONFIG_PATH := "user://players.cfg"
 
 static var count: int = 2
 static var difficulty: String = "normal"
+static var key_bindings: Dictionary = DEFAULT_KEY_BINDINGS.duplicate(true)
 static var names: Dictionary = {1: "P1", 2: "P2", 3: "P3", 4: "P4"}
 ## "keyboard" or "gamepad" for each player (chosen in the start menu).
 ## Gamepads go to gamepad players in order of player id. Playing alone, P1
@@ -57,6 +47,8 @@ static func load_config() -> void:
 		names[id] = str(file.get_value("names", str(id), names[id]))
 		var device := str(file.get_value("devices", str(id), devices[id]))
 		devices[id] = device if device in ["keyboard", "gamepad"] else "keyboard"
+		for action in PLAYER_ACTIONS:
+			key_bindings[id][action] = int(file.get_value("keys", "%d_%s" % [id, action], DEFAULT_KEY_BINDINGS[id][action]))
 
 
 static func save_config() -> void:
@@ -66,6 +58,8 @@ static func save_config() -> void:
 	for id in range(1, 5):
 		file.set_value("names", str(id), names[id])
 		file.set_value("devices", str(id), devices[id])
+		for action in PLAYER_ACTIONS:
+			file.set_value("keys", "%d_%s" % [id, action], key_bindings[id][action])
 	file.save(CONFIG_PATH)
 
 
@@ -99,14 +93,33 @@ static func name_of(id: int) -> String:
 static func setup_inputs() -> void:
 	if not loaded:
 		load_config()
-	for player_id in range(2, 5):
-		for action in PLAYER_KEYS[player_id]:
-			if not InputMap.has_action(action):
-				InputMap.add_action(action, 0.2)
-				var event := InputEventKey.new()
-				event.physical_keycode = PLAYER_KEYS[player_id][action]
-				InputMap.action_add_event(action, event)
+	for player_id in range(1, 5):
+		for action in PLAYER_ACTIONS:
+			var input_action := action_for(player_id, action)
+			if not InputMap.has_action(input_action):
+				InputMap.add_action(input_action, 0.2)
+			for event in InputMap.action_get_events(input_action):
+				if event is InputEventKey:
+					InputMap.action_erase_event(input_action, event)
+			var key_event := InputEventKey.new()
+			key_event.physical_keycode = int(key_bindings[player_id][action])
+			InputMap.action_add_event(input_action, key_event)
 	set_p1_arrows(count < 2 or devices.get(2, "keyboard") != "keyboard")
+
+
+static func rebind_key(player_id: int, action: String, key: Key) -> bool:
+	if player_id < 1 or player_id > 4 or action not in PLAYER_ACTIONS or key == KEY_NONE:
+		return false
+	for other_id in range(1, 5):
+		for other_action in PLAYER_ACTIONS:
+			if other_id == player_id and other_action == action:
+				continue
+			if int(key_bindings[other_id][other_action]) == key:
+				return false
+	key_bindings[player_id][action] = key
+	setup_inputs()
+	save_config()
+	return true
 
 
 static func set_p1_arrows(enabled: bool) -> void:

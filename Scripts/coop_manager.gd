@@ -13,9 +13,18 @@ var player_edits: Dictionary = {}
 var player_rows: Dictionary = {}
 var count_selector: OptionButton = null
 var difficulty_selector: OptionButton = null
+var settings_layer: CanvasLayer = null
+var settings_box: VBoxContainer = null
+var settings_player_selector: OptionButton = null
+var settings_status: Label = null
+var tutorial_dialog: AcceptDialog = null
+var rebinding_action: String = ""
+var rebinding_player: int = 1
 var device_buttons: Dictionary = {}  # player id -> KEYBOARD / GAMEPAD button
 var wanted_devices: Dictionary = {}
 var start_button: Button = null
+var controls_menu_button: Button = null
+var tutorial_menu_button: Button = null
 var controls_hint: Label = null
 var wanted_count: int = 2
 var stick_ready: bool = true
@@ -257,6 +266,15 @@ func show_menu() -> void:
 		player_rows[id] = row
 		box.add_child(row)
 
+	controls_menu_button = Button.new()
+	controls_menu_button.text = "CHANGE CONTROLS"
+	controls_menu_button.pressed.connect(show_controls_menu)
+	box.add_child(controls_menu_button)
+	tutorial_menu_button = Button.new()
+	tutorial_menu_button.text = "HOW TO PLAY"
+	tutorial_menu_button.pressed.connect(show_tutorial)
+	box.add_child(tutorial_menu_button)
+
 	start_button = Button.new()
 	start_button.text = "START"
 	start_button.custom_minimum_size = Vector2(0, 44)
@@ -307,19 +325,13 @@ func refresh_controls() -> void:
 		return
 	var pad := "stick, A jump, X attack, B dash, Y rewind"
 	var lines: Array = []
-	var keyboard_controls := {
-		1: "A/D move, W jump, J attack, Shift dash, C rewind",
-		2: "Left/Right move, Up jump, . attack, / dash, , rewind",
-		3: "F/H move, T jump, G attack, R dash, V rewind",
-		4: "N/M move, Y jump, U attack, O dash, P rewind",
-	}
 	var pad_index := 0
 	for id in range(1, wanted_count + 1):
 		if wanted_devices.get(id) == "gamepad":
 			pad_index += 1
 			lines.append("P%d: gamepad %d (%s)" % [id, pad_index, pad])
 		else:
-			lines.append("P%d keyboard: %s" % [id, keyboard_controls[id]])
+			lines.append("P%d keyboard (rebind in CHANGE CONTROLS)" % id)
 	if wanted_count == 1:
 		lines.append("P1 can also use the first connected gamepad")
 	lines.append("Menu with pad: left/right = mode, up/down + A = choose, Start = play")
@@ -366,12 +378,142 @@ func start_game() -> void:
 	get_tree().call_group("run", "update_labels")
 
 
+func show_controls_menu() -> void:
+	if settings_layer != null:
+		return
+	settings_layer = CanvasLayer.new()
+	settings_layer.layer = 110
+	settings_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var background := ColorRect.new()
+	background.color = Color(0.03, 0.02, 0.08, 0.96)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_layer.add_child(background)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_layer.add_child(centre)
+	settings_box = VBoxContainer.new()
+	settings_box.custom_minimum_size = Vector2(520, 0)
+	settings_box.add_theme_constant_override("separation", 8)
+	centre.add_child(settings_box)
+	var title := Label.new()
+	title.text = "KEYBOARD CONTROLS"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	settings_box.add_child(title)
+	settings_player_selector = OptionButton.new()
+	for id in range(1, wanted_count + 1):
+		settings_player_selector.add_item("PLAYER %d" % id)
+	settings_player_selector.item_selected.connect(func(index: int) -> void:
+		rebinding_player = index + 1
+		refresh_controls_menu())
+	settings_box.add_child(settings_player_selector)
+	settings_status = Label.new()
+	settings_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_status.text = "Select a key to rebind. Gamepads use A/B/X/Y."
+	settings_box.add_child(settings_status)
+	add_child(settings_layer)
+	refresh_controls_menu()
+
+
+func refresh_controls_menu() -> void:
+	if settings_box == null:
+		return
+	for child in settings_box.get_children():
+		if child is HBoxContainer or (child is Button and child.text == "BACK"):
+			child.queue_free()
+	var labels := {
+		"move_left": "MOVE LEFT", "move_right": "MOVE RIGHT", "jump": "JUMP",
+		"attack": "ATTACK", "dash": "DASH", "rewind": "REWIND",
+	}
+	for action in Players.PLAYER_ACTIONS:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		label.text = labels[action]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var button := Button.new()
+		button.text = OS.get_keycode_string(int(Players.key_bindings[rebinding_player][action]))
+		button.pressed.connect(begin_rebind.bind(action))
+		row.add_child(button)
+		settings_box.add_child(row)
+	var back := Button.new()
+	back.text = "BACK"
+	back.pressed.connect(close_controls_menu)
+	settings_box.add_child(back)
+
+
+func begin_rebind(action: String) -> void:
+	rebinding_action = action
+	settings_status.text = "Press a new key for %s (Esc cancels)." % action.replace("_", " ").to_upper()
+
+
+func close_controls_menu() -> void:
+	if settings_layer != null:
+		settings_layer.queue_free()
+	settings_layer = null
+	settings_box = null
+	settings_player_selector = null
+	settings_status = null
+	rebinding_action = ""
+
+
+func show_tutorial() -> void:
+	if tutorial_dialog != null:
+		return
+	tutorial_dialog = AcceptDialog.new()
+	tutorial_dialog.title = "HOW TO PLAY"
+	tutorial_dialog.dialog_text = "MOVE and JUMP between platforms. ATTACK with sword or ranged form. DASH avoids attacks; REWIND returns you to a recent position and restores lost health.\n\nIn Melee form, swing near a parryable projectile to send it back. Watch enemy wind-ups, then punish their recovery. Collect power-ups and cooperate to control the arena.\n\nChange keyboard bindings in CHANGE CONTROLS. Gamepads use left stick + A jump, X attack, B dash, Y rewind."
+	tutorial_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	tutorial_dialog.confirmed.connect(close_tutorial)
+	add_child(tutorial_dialog)
+	tutorial_dialog.popup_centered(Vector2i(640, 360))
+
+
+func close_tutorial() -> void:
+	if tutorial_dialog != null:
+		tutorial_dialog.queue_free()
+		tutorial_dialog = null
+
+
 func clean_name(value: String, fallback: String) -> String:
 	var trimmed := value.strip_edges()
 	return fallback if trimmed.is_empty() else trimmed
 
 
 func _input(event: InputEvent) -> void:
+	if tutorial_dialog != null and tutorial_dialog.visible:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			close_tutorial()
+		elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+			close_tutorial()
+			get_viewport().set_input_as_handled()
+		return
+	if settings_layer != null:
+		if rebinding_action != "":
+			if event is InputEventKey and event.pressed and not event.echo:
+				if event.keycode == KEY_ESCAPE:
+					rebinding_action = ""
+					settings_status.text = "Rebinding cancelled."
+				else:
+					var physical_key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+					if Players.rebind_key(rebinding_player, rebinding_action, physical_key):
+						settings_status.text = "Binding saved."
+					else:
+						settings_status.text = "That key is already assigned."
+						rebinding_action = ""
+						refresh_controls_menu()
+					get_viewport().set_input_as_handled()
+					return
+				refresh_controls_menu()
+				get_viewport().set_input_as_handled()
+				return
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			close_controls_menu()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
+			close_controls_menu()
+			get_viewport().set_input_as_handled()
+		return
 	if menu_layer == null:
 		check_pause_input(event)
 		return
@@ -430,6 +572,8 @@ func step_menu_focus(step: int) -> void:
 		var button := device_buttons.get(id) as Button
 		if button != null and button.is_visible_in_tree():
 			stops.append(button)
+	stops.append(controls_menu_button)
+	stops.append(tutorial_menu_button)
 	stops.append(start_button)
 	var index := stops.find(get_viewport().gui_get_focus_owner())
 	if index == -1:
@@ -502,6 +646,8 @@ func open_pause() -> void:
 	var box := make_menu_layer("PAUSED", Color(0.85, 0.7, 1.0))
 	var resume := make_pause_button("RESUME", resume_game)
 	box.add_child(resume)
+	box.add_child(make_pause_button("HOW TO PLAY", show_tutorial))
+	box.add_child(make_pause_button("CHANGE CONTROLS", show_controls_menu))
 	box.add_child(make_pause_button("RESTART", restart_run))
 	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
 	box.add_child(make_pause_button("QUIT", quit_game))
