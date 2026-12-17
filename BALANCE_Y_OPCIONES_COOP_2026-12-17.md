@@ -48,6 +48,21 @@ La Fase 4 conserva el daño de sus enemigos: sus ataques individuales ya están 
 
 El HP continúa calculándose con la fórmula existente, que estima el DPS del jugador y una ventana efectiva de ataque del 35 %. Estos tiempos reducen la vida teórica del jefe en la misma proporción; no se cambiaron resistencias ni multiplicadores de daño recibido.
 
+## Escalado de dificultad por número de jugadores
+
+El proyecto solo soporta actualmente 1–2 jugadores, así que las cifras para 3–4 son una propuesta de diseño y todavía no están implementadas.
+
+| Jugadores | HP de jefe | Límite de enemigos | Vida de enemigos | Suministro de power-ups |
+|---:|---:|---:|---:|---|
+| 1 | ×1,00 | ×1,00 | ×1,00 | intervalo actual; máximo 3 |
+| 2 | ×1,75 | ×1,50 | ×1,00 | intervalo actual; máximo 3 |
+| 3 (propuesta) | ×2,50 | ×1,80 | ×1,30 | intervalo ×0,90; máximo 4 |
+| 4 (propuesta) | ×3,25 | ×2,00 | ×1,45 | intervalo ×0,80; máximo 5 |
+
+El escalado de jefes se basa en `Players.hp_scale()` actual y mantiene la ventaja moderada que ya recibe el equipo al añadir jugadores. Para 3–4, recomiendo que la cantidad de enemigos crezca con rendimiento decreciente: si creciera linealmente, cuatro jugadores podrían llevar una oleada de 7 enemigos a 18 antes de contar enemigos extra por spawner. La vida adicional de enemigos compensa el daño en grupo sin llenar demasiado la pantalla; el intervalo algo menor y el límite de power-ups más alto mantienen recursos disponibles para más personas.
+
+Para mantener el control de picos, los límites por tipo deberían crecer como máximo +1 con 2 jugadores, +1 con 3 y +2 con 4; evitaría sumar uno por cada compañero a todos los tipos. Estos valores son objetivos iniciales, no cifras validadas: después de implementar 3–4 jugadores habría que medir tiempo de oleada, daño recibido por persona, duración de jefes y frecuencia con que cada jugador consigue un power-up.
+
 ## Opciones para cuatro jugadores y cámara
 
 El juego actual solo crea hasta dos jugadores. No he ampliado ese límite aún: hay que decidir la presentación de cámara primero, porque afecta HUD, controles, revivir, escala de enemigos y vida de jefes.
