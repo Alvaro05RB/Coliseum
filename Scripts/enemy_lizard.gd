@@ -14,7 +14,7 @@ extends Enemy
 ## Being hit while aiming cancels the shot (like the other enemies' attacks).
 
 @export_group("Laser")
-@export var laser_damage: int = 220
+@export var laser_damage: int = 180
 ## Seconds the aim line follows the player before locking.
 @export var aim_time: float = 0.9
 ## Frame of the "attack" animation where the beam fires.

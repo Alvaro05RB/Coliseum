@@ -16,7 +16,7 @@ const SHEET := preload("res://Sprites/Phase2_Enemy1.png")
 const SLUG_SCRIPT := preload("res://Scripts/rail_slug.gd")
 
 @export_group("Rail shot")
-@export var slug_damage: int = 100
+@export var slug_damage: int = 85
 ## He fires when the player is closer than this (pixels, horizontally)...
 @export var attack_range: float = 620.0
 ## ...and further than this (closer: he backs away first).

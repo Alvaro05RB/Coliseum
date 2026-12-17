@@ -33,7 +33,7 @@ const BEAM_COLOR := Color(0.35, 1.0, 0.55)
 
 @export_group("Shield")
 ## Damage the shield soaks up before breaking.
-@export var shield_hp: int = 75
+@export var shield_hp: int = 60
 ## Seconds the shield lasts.
 @export var shield_time: float = 6.0
 ## Seconds of beam before the shield appears.
@@ -45,7 +45,7 @@ const BEAM_COLOR := Color(0.35, 1.0, 0.55)
 
 @export_group("Orb")
 @export var orb_scene: PackedScene = preload("res://Scenes/plasma_bolt.tscn")
-@export var orb_damage: int = 80
+@export var orb_damage: int = 70
 @export var orb_speed: float = 250.0
 @export var orb_cooldown: float = 3.0
 @export var attack_range: float = 600.0

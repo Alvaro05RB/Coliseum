@@ -20,7 +20,7 @@ extends CharacterBody2D
 
 @export_group("Shot")
 @export var projectile_scene: PackedScene = preload("res://Scenes/plasma_bolt.tscn")
-@export var shot_damage: int = 70
+@export var shot_damage: int = 60
 @export var shot_speed: float = 380.0
 ## Seconds between shots.
 @export var shoot_cooldown: float = 2.2

@@ -6,7 +6,7 @@ extends Enemy
 
 @export_group("Melee attack")
 ## Damage of the slash.
-@export var slash_damage: int = 140
+@export var slash_damage: int = 120
 ## He attacks when the player is closer than this (pixels).
 @export var attack_range: float = 120.0
 ## Max height difference (pixels) to attack.

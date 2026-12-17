@@ -4,8 +4,8 @@ extends Enemy
 ## blades when he is close. The attack animation has 2 slashes, each one hits.
 
 @export_group("Melee attack")
-## Damage of EACH hit. The attack animation has 2 slashes: 2 x 75 = 150.
-@export var damage_per_hit: int = 75
+## Damage of EACH hit. The attack animation has 2 slashes: 2 x 60 = 120.
+@export var damage_per_hit: int = 60
 ## He attacks when the player is closer than this (pixels).
 @export var attack_range: float = 130.0
 ## Max height difference (pixels) to attack.

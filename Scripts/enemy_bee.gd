@@ -30,7 +30,7 @@ extends CharacterBody2D
 @export var max_dive_factor: float = 2.2
 ## It explodes when this close (pixels) to a player.
 @export var trigger_distance: float = 55.0
-@export var explosion_damage: int = 200
+@export var explosion_damage: int = 165
 @export var explosion_radius: float = 110.0
 ## Seconds after appearing before it can charge.
 @export var first_attack_delay: float = 1.0

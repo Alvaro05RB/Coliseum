@@ -17,7 +17,7 @@ extends CharacterBody2D
 
 @export_group("Health")
 ## How long the fight should last for an average player (seconds).
-@export var target_fight_time: float = 50.0
+@export var target_fight_time: float = 45.0
 ## Part of the time the player is really attacking (the rest is dodging,
 ## moving, waiting for an opening).
 @export var attack_uptime: float = 0.35

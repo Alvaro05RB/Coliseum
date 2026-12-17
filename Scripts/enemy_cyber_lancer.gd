@@ -15,8 +15,8 @@ extends Enemy
 const SHEET := preload("res://Sprites/Phase2_Enemy2.png")
 
 @export_group("Glaive combo")
-@export var thrust_damage: int = 65
-@export var arc_damage: int = 75
+@export var thrust_damage: int = 55
+@export var arc_damage: int = 65
 ## He starts the combo when the player is closer than this (pixels, horizontally)...
 @export var attack_range: float = 210.0
 ## ...and less than this far up or down.

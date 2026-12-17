@@ -85,7 +85,7 @@ const ACT_COLORS := {1: Color(1.0, 0.45, 0.45), 2: Color(0.5, 0.95, 1.0), 3: Col
 
 @export_group("Health")
 ## How long the fight should last for an average player (seconds).
-@export var target_fight_time: float = 90.0
+@export var target_fight_time: float = 75.0
 @export var attack_uptime: float = 0.35
 @export var min_hp: int = 3000
 ## Damage taken is multiplied by this during the openings.
@@ -113,7 +113,7 @@ const ACT_COLORS := {1: Color(1.0, 0.45, 0.45), 2: Color(0.5, 0.95, 1.0), 3: Col
 @export var contact_damage: int = 0
 
 @export_group("Blade")
-@export var dash_damage: int = 180
+@export var dash_damage: int = 160
 @export var dash_speed: float = 1650.0
 @export var dash_windup: float = 0.4
 @export var dash_overshoot: float = 180.0
@@ -124,7 +124,7 @@ const ACT_COLORS := {1: Color(1.0, 0.45, 0.45), 2: Color(0.5, 0.95, 1.0), 3: Col
 @export var wave_damage: int = 130
 @export var wave_speed: float = 700.0
 @export var wave_height: float = 90.0
-@export var leap_damage: int = 180
+@export var leap_damage: int = 160
 @export var leap_radius: float = 120.0
 @export var leap_windup: float = 0.45
 @export var leap_time: float = 0.5
@@ -133,7 +133,7 @@ const ACT_COLORS := {1: Color(1.0, 0.45, 0.45), 2: Color(0.5, 0.95, 1.0), 3: Col
 @export var shockwave_height: float = 55.0
 
 @export_group("Sniper")
-@export var laser_damage: int = 180
+@export var laser_damage: int = 160
 @export var aim_time: float = 0.5
 ## Aim time of the quick beam while flying (act 3).
 @export var strafe_aim_time: float = 0.4
@@ -142,13 +142,13 @@ const ACT_COLORS := {1: Color(1.0, 0.45, 0.45), 2: Color(0.5, 0.95, 1.0), 3: Col
 @export var cross_warning: float = 0.6
 @export var sweep_warning: float = 0.55
 @export var sweep_time: float = 0.9
-@export var sweep_damage: int = 150
+@export var sweep_damage: int = 135
 @export var overheat_time: float = 2.4
 @export var beam_width: float = 30.0
 @export var hit_margin: float = 16.0
 
 @export_group("Swarm")
-@export var dive_damage: int = 180
+@export var dive_damage: int = 160
 @export var dive_speed: float = 1200.0
 @export var dive_charge: float = 0.38
 @export var grounded_time: float = 1.4

@@ -72,6 +72,7 @@ extends Node
 @export var enemy_caps: Dictionary[PackedScene, int] = {
 	preload("res://Scenes/enemy_lizard.tscn"): 3,
 	preload("res://Scenes/enemy_ninja.tscn"): 3,
+	preload("res://Scenes/enemy_bee.tscn"): 2,
 	preload("res://Scenes/enemy_rail_sniper.tscn"): 3,
 	preload("res://Scenes/enemy_aegis_drone.tscn"): 2,  # walls of shields
 	preload("res://Scenes/EnemyFase3Ranged.tscn"): 3,  # archers: deadly in a line

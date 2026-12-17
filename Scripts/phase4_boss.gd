@@ -34,7 +34,7 @@ enum State {
 
 @export_group("Boss Info")
 @export var boss_name: String = "IRON COLOSSUS"
-@export var target_fight_time: float = 65.0
+@export var target_fight_time: float = 58.0
 @export var expected_uptime: float = 0.35
 @export var min_hp: int = 2200
 @export var score_value: int = 2500
@@ -72,7 +72,7 @@ enum State {
 @export var melee_windup: float = 0.45
 @export var melee_chain_windup: float = 0.38
 @export var melee_f3_chain_windup: float = 0.26
-@export var melee_damage: int = 165  # below THE APEX (phase 5, peak 180)
+@export var melee_damage: int = 150  # below THE APEX (phase 5)
 @export var melee_slam_radius: float = 165.0
 @export var ground_wave_speed: float = 460.0
 @export var ground_wave_damage: int = 95
@@ -87,7 +87,7 @@ enum State {
 @export var thor_leap_flight_time_p1: float = 0.58
 @export var thor_leap_flight_time_p2: float = 0.48
 @export var thor_damage: int = 155
-@export var thor_slam_damage: int = 170
+@export var thor_slam_damage: int = 155
 @export var phantom_hammer_speed: float = 560.0
 @export var phantom_hammer_damage: int = 100
 @export var cable_shock_damage: int = 80

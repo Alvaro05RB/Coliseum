@@ -10,7 +10,7 @@ extends EnemyOrbitalSentinel
 
 @export_group("Stats")
 @export var max_hp: int = 50
-@export var projectile_damage: int = 150
+@export var projectile_damage: int = 120
 ## Points the player gets for destroying it.
 @export var score_value: int = 150
 

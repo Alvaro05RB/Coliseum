@@ -11,7 +11,7 @@ extends Enemy
 ## dash stops at its end.
 
 @export_group("Dash attack")
-@export var dash_damage: int = 160
+@export var dash_damage: int = 140
 ## He dashes when the player is closer than this (pixels, horizontally)...
 @export var dash_range: float = 420.0
 ## ...and less than this far up or down.

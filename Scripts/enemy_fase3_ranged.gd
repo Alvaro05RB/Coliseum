@@ -8,7 +8,7 @@ extends Enemy
 
 @export_group("Bow")
 @export var arrow_scene: PackedScene = preload("res://Scenes/plasma_bolt.tscn")
-@export var arrow_damage: int = 90
+@export var arrow_damage: int = 75
 @export var arrow_speed: float = 600.0
 ## He shoots when the player is closer than this (pixels, horizontally).
 @export var attack_range: float = 560.0
