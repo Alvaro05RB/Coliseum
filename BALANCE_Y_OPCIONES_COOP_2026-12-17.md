@@ -5,7 +5,7 @@ Rama: `fix/procedural-generation-guards`
 
 ## Alcance
 
-Este es un ajuste estático para 1–2 jugadores, basado en daño por impacto, número máximo simultáneo de enemigos y duración objetivo de jefes. No es un balance validado en partida: antes de darlo por definitivo hace falta jugar las cinco fases y comparar muertes, daño recibido, duración de jefes y diferencias entre Melee/Ranged.
+Este ajuste combina una pasada estática de daño, oleadas y jefes con escalado para 1–4 jugadores. No es un balance validado en partida: antes de darlo por definitivo hace falta jugar las cinco fases y comparar muertes, daño recibido, duración de jefes y diferencias entre Melee/Ranged.
 
 ## Ajustes aplicados
 
@@ -50,27 +50,27 @@ El HP continúa calculándose con la fórmula existente, que estima el DPS del j
 
 ## Escalado de dificultad por número de jugadores
 
-El proyecto solo soporta actualmente 1–2 jugadores, así que las cifras para 3–4 son una propuesta de diseño y todavía no están implementadas.
+El proyecto permite configurar de 1 a 4 jugadores. La cámara compartida con zoom dinámico se usa como primera implementación; los multiplicadores de 3–4 jugadores son una primera curva, pendiente de playtest.
 
 | Jugadores | HP de jefe | Límite de enemigos | Vida de enemigos | Suministro de power-ups |
 |---:|---:|---:|---:|---|
 | 1 | ×1,00 | ×1,00 | ×1,00 | intervalo actual; máximo 3 |
 | 2 | ×1,75 | ×1,50 | ×1,00 | intervalo actual; máximo 3 |
-| 3 (propuesta) | ×2,50 | ×1,80 | ×1,30 | intervalo ×0,90; máximo 4 |
-| 4 (propuesta) | ×3,25 | ×2,00 | ×1,45 | intervalo ×0,80; máximo 5 |
+| 3 | ×2,50 | ×1,80 | ×1,30 | intervalo ×0,90; máximo 4 |
+| 4 | ×3,25 | ×2,00 | ×1,45 | intervalo ×0,80; máximo 5 |
 
-El escalado de jefes se basa en `Players.hp_scale()` actual y mantiene la ventaja moderada que ya recibe el equipo al añadir jugadores. Para 3–4, recomiendo que la cantidad de enemigos crezca con rendimiento decreciente: si creciera linealmente, cuatro jugadores podrían llevar una oleada de 7 enemigos a 18 antes de contar enemigos extra por spawner. La vida adicional de enemigos compensa el daño en grupo sin llenar demasiado la pantalla; el intervalo algo menor y el límite de power-ups más alto mantienen recursos disponibles para más personas.
+El escalado de jefes se basa en `Players.hp_scale()` y mantiene la ventaja moderada que ya recibe el equipo al añadir jugadores. La cantidad de enemigos crece con rendimiento decreciente: con un aumento lineal, cuatro jugadores podrían llevar una oleada de 7 enemigos a 18 antes de contar enemigos extra por spawner. La vida adicional compensa el daño del grupo sin llenar tanto la pantalla; el intervalo algo menor y el límite de power-ups más alto mantienen recursos disponibles para más personas. La probabilidad de First Aid sube 5 puntos por cada jugador por encima de dos.
 
-Para mantener el control de picos, los límites por tipo deberían crecer como máximo +1 con 2 jugadores, +1 con 3 y +2 con 4; evitaría sumar uno por cada compañero a todos los tipos. Estos valores son objetivos iniciales, no cifras validadas: después de implementar 3–4 jugadores habría que medir tiempo de oleada, daño recibido por persona, duración de jefes y frecuencia con que cada jugador consigue un power-up.
+Para mantener el control de picos, los límites por tipo crecen +1 con 2 jugadores, +1 con 3 y +2 con 4, en lugar de sumar uno por cada compañero. Estos valores son iniciales, no cifras validadas: hay que medir tiempo de oleada, daño recibido por persona, duración de jefes y frecuencia con que cada jugador consigue un power-up.
 
 ## Opciones para cuatro jugadores y cámara
 
-El juego actual solo crea hasta dos jugadores. No he ampliado ese límite aún: hay que decidir la presentación de cámara primero, porque afecta HUD, controles, revivir, escala de enemigos y vida de jefes.
+El menú ahora permite elegir de 1 a 4 jugadores, editar sus nombres y asignar teclado o mando por jugador. El teclado tiene perfiles separados para P1–P4; los mandos se asignan por orden de los jugadores que los seleccionan. Cada jugador tiene tinte, vida, buffs y puntuación propios. La cámara compartida existente encuadra a todos con zoom dinámico; las otras opciones siguen disponibles si la prueba revela que el zoom compartido dificulta ver la acción.
 
 1. **Una cámara compartida con zoom dinámico.** La cámara existente encuadra a todos y se aleja cuando se separan. Es la opción más sencilla y mantiene la acción en un solo espacio; con cuatro jugadores puede alejar demasiado el juego.
 2. **Pantalla dividida fija en cuatro cuadrantes.** Cada jugador tiene cámara y HUD propios. Mantiene buena escala y permite separarse, pero reduce el espacio visible por persona y exige adaptar UI, menús y efectos.
 3. **Dos cámaras por parejas dinámicas.** Se agrupan jugadores cercanos y se muestran dos vistas. Se parece a la idea de separar a los más alejados, pero necesita decidir cuándo reagrupar y dónde poner la división para evitar saltos visuales.
-4. **Modo híbrido.** Una cámara compartida mientras todos caben; al superar un umbral sostenido, se divide en dos vistas y se vuelve a unir cuando los grupos se acercan. Es la recomendación inicial para probar en este juego, con histéresis para evitar que la pantalla parpadee entre modos.
+4. **Modo híbrido.** Una cámara compartida mientras todos caben; al superar un umbral sostenido, se divide en dos vistas y se vuelve a unir cuando los grupos se acercan. Es la opción a considerar si el zoom único aleja demasiado la acción; necesitaría histéresis para evitar que la pantalla parpadee entre modos.
 
 En las opciones 2–4 habría que definir también si los cuatro pueden usar mando, teclado compartido o ambos, y si un jugador muerto conserva cámara propia o sigue al grupo.
 
@@ -80,8 +80,8 @@ En las opciones 2–4 habría que definir también si los cuatro pueden usar man
 - **Combate:** medir DPS real y duración de cada jefe por forma, incluyendo buffs, parries, rewind y daño de área.
 - **Lectura visual:** comprobar en ejecución los telegráficos de Lizard, Ninja, Bee, Inferno Rider y Apex; ajustar tiempos solo si el aviso no da una respuesta legible.
 - **Animaciones:** revisar saltos y caídas del jugador, el salto del Iron Colossus y la sincronía de disparo/impacto de los enemigos de Fase 4.
-- **Cooperativo:** cuando se elija la cámara, extender controles, HUD, revive, generación de enemigos y multiplicadores de jefe para 3–4 jugadores como una tarea propia.
+- **Cooperativo:** probar 3–4 jugadores, revisar legibilidad del HUD y las restricciones de la cámara compartida; después decidir si merece la pena añadir dos cámaras o pantalla dividida.
 
 ## Verificación pendiente
 
-No se ejecutó el juego ni se midió telemetría después de este pase. La comprobación de archivos y `git diff --check` puede confirmar formato, pero no sustituye un playtest de las cinco fases en solo y cooperativo.
+No se ejecutó el juego ni se midió telemetría después de ampliar el cooperativo. La comprobación de archivos y `git diff --check` puede confirmar formato, pero no sustituye un playtest de las cinco fases en solo y cooperativo.

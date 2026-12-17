@@ -3,14 +3,15 @@ extends Node
 @export var p1_tint: Color = Color(0.8, 0.92, 1.0)
 @export var p2_tint: Color = Color(1.0, 0.62, 0.45)
 @export var p2_spawn_offset: Vector2 = Vector2(90.0, 0.0)
+@export var p3_tint: Color = Color(0.55, 1.0, 0.62)
+@export var p4_tint: Color = Color(1.0, 0.78, 0.38)
 
 var menu_layer: CanvasLayer = null
 var pause_layer: CanvasLayer = null
 var victory_open: bool = false  # the pause layer is the victory screen
-var edit_one: LineEdit = null
-var edit_two: LineEdit = null
-var button_one: Button = null
-var button_two: Button = null
+var player_edits: Dictionary = {}
+var player_rows: Dictionary = {}
+var count_selector: OptionButton = null
 var device_buttons: Dictionary = {}  # player id -> KEYBOARD / GAMEPAD button
 var wanted_devices: Dictionary = {}
 var start_button: Button = null
@@ -34,8 +35,9 @@ func _ready() -> void:
 	if hud != null:
 		create_score_labels(hud)
 	if Players.count >= 2:
-		p1.tint = p1_tint
-		build_second_player(p1)
+		p1.tint = tint_for(1)
+		for id in range(2, Players.count + 1):
+			build_additional_player(p1, id)
 	if not Players.menu_done:
 		show_menu()
 	else:
@@ -58,58 +60,47 @@ func create_score_labels(hud: CanvasLayer) -> void:
 		var label := Label.new()
 		label.name = "PlayerScore%d" % id
 		label.add_theme_font_size_override("font_size", 17)
-		label.add_theme_color_override("font_color", p1_tint if id == 1 else p2_tint)
+		label.add_theme_color_override("font_color", tint_for(id))
 		label.add_theme_color_override("font_outline_color", Color(0.1, 0.03, 0.15))
 		label.add_theme_constant_override("outline_size", 4)
-		label.offset_left = 346.0
-		if id == 1:
-			label.offset_top = 13.0
-			label.offset_bottom = 39.0
-		else:
-			label.anchor_top = 1.0
-			label.anchor_bottom = 1.0
-			label.offset_top = -42.0
-			label.offset_bottom = -16.0
+		label.anchor_left = 1.0
+		label.anchor_right = 1.0
+		label.offset_left = -320.0
+		label.offset_right = -20.0
+		label.offset_top = 118.0 + (id - 1) * 22.0
+		label.offset_bottom = 140.0 + (id - 1) * 22.0
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		Players.labels[id] = label
 		hud.add_child.call_deferred(label)
 
 
-func build_second_player(p1: Player) -> void:
+func build_additional_player(p1: Player, id: int) -> void:
 	var parent := p1.get_parent()
 	var hud := parent.get_node("HUD") as CanvasLayer
 
+	var player_tint := tint_for(id)
 	var shadow := parent.get_node("RewindShadow").duplicate() as AnimatedSprite2D
-	shadow.name = "RewindShadow2"
-	shadow.modulate = Color(p2_tint.r * 1.2, p2_tint.g * 1.0, p2_tint.b * 1.2, 0.7)
+	shadow.name = "RewindShadow%d" % id
+	shadow.modulate = Color(player_tint.r * 1.2, player_tint.g * 1.0, player_tint.b * 1.2, 0.7)
 	var tether := parent.get_node("RewindTether").duplicate() as Line2D
-	tether.name = "RewindTether2"
+	tether.name = "RewindTether%d" % id
 
 	var label := hud.get_node("HPLabel").duplicate() as Label
-	label.name = "HPLabel2"
-	label.anchor_top = 1.0
-	label.anchor_bottom = 1.0
-	label.offset_top = -42.0
-	label.offset_bottom = -16.0
+	label.name = "HPLabel%d" % id
+	label.add_theme_color_override("font_color", player_tint)
 	var bar := hud.get_node("HPBar").duplicate() as ProgressBar
-	bar.name = "HPBar2"
-	bar.anchor_top = 1.0
-	bar.anchor_bottom = 1.0
-	bar.offset_top = -40.0
-	bar.offset_bottom = -18.0
+	bar.name = "HPBar%d" % id
 	var fill := (bar.get_theme_stylebox("fill") as StyleBoxFlat).duplicate() as StyleBoxFlat
-	fill.bg_color = p2_tint
+	fill.bg_color = player_tint
 	bar.add_theme_stylebox_override("fill", fill)
 	var buffs := hud.get_node("Buffs").duplicate() as VBoxContainer
-	buffs.name = "Buffs2"
-	buffs.anchor_top = 1.0
-	buffs.anchor_bottom = 1.0
-	buffs.offset_top = -132.0  # room for 4 buff rows above the HP bar
-	buffs.offset_bottom = -48.0
+	buffs.name = "Buffs%d" % id
+	configure_player_hud(label, bar, buffs, id)
 
 	var p2 := p1.duplicate() as Player
-	p2.name = "Player2"
-	p2.player_id = 2
-	p2.tint = p2_tint
+	p2.name = "Player%d" % id
+	p2.player_id = id
+	p2.tint = player_tint
 	p2.hp_bar = bar
 	p2.rewind_shadow = shadow
 	p2.rewind_tether = tether
@@ -124,11 +115,79 @@ func build_second_player(p1: Player) -> void:
 	hud.add_child.call_deferred(label)
 	hud.add_child.call_deferred(bar)
 	hud.add_child.call_deferred(buffs)
-	place_second_player.call_deferred(p1, p2)
+	place_additional_player.call_deferred(p1, p2, id)
 
 
-func place_second_player(p1: Player, p2: Player) -> void:
-	p2.global_position = p1.global_position + p2_spawn_offset
+func tint_for(id: int) -> Color:
+	match id:
+		1:
+			return p1_tint
+		2:
+			return p2_tint
+		3:
+			return p3_tint
+		_:
+			return p4_tint
+
+
+func configure_player_hud(label: Label, bar: ProgressBar, buffs: VBoxContainer, id: int) -> void:
+	label.anchor_left = 0.0 if id == 2 else 1.0
+	label.anchor_right = label.anchor_left
+	bar.anchor_left = label.anchor_left
+	bar.anchor_right = label.anchor_left
+	buffs.anchor_left = label.anchor_left
+	buffs.anchor_right = label.anchor_left
+	if id == 2:
+		label.anchor_top = 1.0
+		label.anchor_bottom = 1.0
+		label.offset_left = 20.0
+		label.offset_right = 60.0
+		label.offset_top = -42.0
+		label.offset_bottom = -16.0
+		bar.anchor_top = 1.0
+		bar.anchor_bottom = 1.0
+		bar.offset_left = 56.0
+		bar.offset_right = 336.0
+		bar.offset_top = -40.0
+		bar.offset_bottom = -18.0
+		buffs.anchor_top = 1.0
+		buffs.anchor_bottom = 1.0
+		buffs.offset_left = 56.0
+		buffs.offset_right = 230.0
+		buffs.offset_top = -132.0
+		buffs.offset_bottom = -48.0
+	else:
+		label.anchor_top = 1.0 if id == 4 else 0.0
+		label.anchor_bottom = label.anchor_top
+		label.offset_left = -340.0
+		label.offset_right = -300.0
+		label.offset_top = -42.0 if id == 4 else 14.0
+		label.offset_bottom = -16.0 if id == 4 else 40.0
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		bar.anchor_top = label.anchor_top
+		bar.anchor_bottom = label.anchor_top
+		bar.offset_left = -296.0
+		bar.offset_right = -16.0
+		bar.offset_top = -40.0 if id == 4 else 16.0
+		bar.offset_bottom = -18.0 if id == 4 else 38.0
+		buffs.anchor_top = label.anchor_top
+		buffs.anchor_bottom = label.anchor_top
+		buffs.offset_left = -230.0
+		buffs.offset_right = -56.0
+		buffs.offset_top = -132.0 if id == 4 else 44.0
+		buffs.offset_bottom = -48.0 if id == 4 else 110.0
+		for row in buffs.get_children():
+			if row is HBoxContainer:
+				(row as HBoxContainer).alignment = BoxContainer.ALIGNMENT_END
+
+
+func place_additional_player(p1: Player, player: Player, id: int) -> void:
+	var offset: Vector2 = p2_spawn_offset
+	if id == 3:
+		offset = Vector2(-90.0, 0.0)
+	elif id == 4:
+		offset = Vector2(0.0, 90.0)
+	player.global_position = p1.global_position + offset
 
 
 func show_menu() -> void:
@@ -148,8 +207,8 @@ func show_menu() -> void:
 	menu_layer.add_child(centre)
 
 	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(380, 0)
-	box.add_theme_constant_override("separation", 12)
+	box.custom_minimum_size = Vector2(520, 0)
+	box.add_theme_constant_override("separation", 8)
 	centre.add_child(box)
 
 	var title := Label.new()
@@ -159,22 +218,30 @@ func show_menu() -> void:
 	title.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
 	box.add_child(title)
 
-	var modes := HBoxContainer.new()
-	modes.add_theme_constant_override("separation", 8)
-	box.add_child(modes)
-	var group := ButtonGroup.new()
-	button_one = make_mode_button("1 PLAYER", group, Players.count == 1)
-	button_two = make_mode_button("2 PLAYERS", group, Players.count == 2)
-	modes.add_child(button_one)
-	modes.add_child(button_two)
-	button_one.pressed.connect(set_mode.bind(1))
-	button_two.pressed.connect(set_mode.bind(2))
+	var mode_row := HBoxContainer.new()
+	mode_row.add_theme_constant_override("separation", 8)
+	var mode_label := Label.new()
+	mode_label.text = "PLAYERS"
+	mode_row.add_child(mode_label)
+	count_selector = OptionButton.new()
+	count_selector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for count in range(1, 5):
+		count_selector.add_item("%d PLAYER%s" % [count, "" if count == 1 else "S"])
+	count_selector.select(Players.count - 1)
+	count_selector.item_selected.connect(func(index: int) -> void: set_mode(index + 1))
+	mode_row.add_child(count_selector)
+	box.add_child(mode_row)
 
 	wanted_devices = Players.devices.duplicate()
-	edit_one = make_name_edit("Player 1 name", Players.name_of(1))
-	edit_two = make_name_edit("Player 2 name", Players.name_of(2))
-	box.add_child(make_player_row(1, edit_one))
-	box.add_child(make_player_row(2, edit_two))
+	player_edits.clear()
+	player_rows.clear()
+	device_buttons.clear()
+	for id in range(1, 5):
+		var edit := make_name_edit("Player %d name" % id, Players.name_of(id))
+		player_edits[id] = edit
+		var row := make_player_row(id, edit)
+		player_rows[id] = row
+		box.add_child(row)
 
 	start_button = Button.new()
 	start_button.text = "START"
@@ -190,7 +257,7 @@ func show_menu() -> void:
 
 	add_child(menu_layer)
 	set_mode(wanted_count)
-	edit_one.grab_focus.call_deferred()
+	player_edits[1].grab_focus.call_deferred()
 
 
 ## A player's name field with their KEYBOARD / GAMEPAD button next to it.
@@ -214,44 +281,36 @@ func toggle_device(id: int) -> void:
 
 ## Device buttons and the controls text, for the mode and devices chosen.
 func refresh_controls() -> void:
-	for id in device_buttons:
+	for id in range(1, 5):
+		var row := player_rows.get(id) as Control
+		if row != null:
+			row.visible = id <= wanted_count
 		var button := device_buttons[id] as Button
-		button.text = "GAMEPAD" if wanted_devices.get(id) == "gamepad" else "KEYBOARD"
-		button.visible = wanted_count == 2  # alone, P1 can use both
+		if button != null:
+			button.text = "GAMEPAD" if wanted_devices.get(id) == "gamepad" else "KEYBOARD"
+			button.visible = wanted_count > 1 and id <= wanted_count
 	if controls_hint == null:
 		return
-	var keys_p1 := "A/D move, W jump, J attack, Shift dash, C rewind"
-	var keys_p2 := "arrows, . attack, / dash, , rewind"
 	var pad := "stick, A jump, X attack, B dash, Y rewind"
 	var lines: Array = []
+	var keyboard_controls := {
+		1: "A/D move, W jump, J attack, Shift dash, C rewind",
+		2: "Left/Right move, Up jump, . attack, / dash, , rewind",
+		3: "F/H move, T jump, G attack, R dash, V rewind",
+		4: "N/M move, Y jump, U attack, O dash, P rewind",
+	}
+	var pad_index := 0
+	for id in range(1, wanted_count + 1):
+		if wanted_devices.get(id) == "gamepad":
+			pad_index += 1
+			lines.append("P%d: gamepad %d (%s)" % [id, pad_index, pad])
+		else:
+			lines.append("P%d keyboard: %s" % [id, keyboard_controls[id]])
 	if wanted_count == 1:
-		lines.append("Keyboard: %s (or arrows)" % keys_p1)
-		lines.append("Gamepad: %s" % pad)
-	else:
-		var pad_index := 0
-		for id in [1, 2]:
-			if wanted_devices.get(id) == "gamepad":
-				pad_index += 1
-				lines.append("P%d: gamepad %d (%s)" % [id, pad_index, pad])
-			elif id == 1:
-				var both_keys: bool = wanted_devices.get(2) == "keyboard"
-				lines.append("P1: %s%s" % [keys_p1, "" if both_keys else " (or arrows)"])
-			else:
-				lines.append("P2: %s" % keys_p2)
+		lines.append("P1 can also use the first connected gamepad")
 	lines.append("Menu with pad: left/right = mode, up/down + A = choose, Start = play")
 	lines.append("Esc / Start: pause menu")
 	controls_hint.text = "\n".join(lines)
-
-
-func make_mode_button(text: String, group: ButtonGroup, pressed: bool) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.toggle_mode = true
-	button.button_group = group
-	button.button_pressed = pressed
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(0, 40)
-	return button
 
 
 func make_name_edit(placeholder: String, value: String) -> LineEdit:
@@ -265,14 +324,15 @@ func make_name_edit(placeholder: String, value: String) -> LineEdit:
 
 
 func set_mode(mode: int) -> void:
-	wanted_count = mode
-	edit_two.get_parent().visible = mode == 2  # P2's row (name + device)
+	wanted_count = clampi(mode, 1, 4)
+	if count_selector != null:
+		count_selector.select(wanted_count - 1)
 	refresh_controls()
 
 
 func start_game() -> void:
-	Players.names[1] = clean_name(edit_one.text, "P1")
-	Players.names[2] = clean_name(edit_two.text, "P2")
+	for id in range(1, 5):
+		Players.names[id] = clean_name((player_edits[id] as LineEdit).text, "P%d" % id)
 	Players.menu_done = true
 	var changed := wanted_count != Players.count
 	Players.count = wanted_count
@@ -303,9 +363,9 @@ func _input(event: InputEvent) -> void:
 	var viewport := get_viewport()
 	if event is InputEventJoypadButton and event.pressed:
 		if event.button_index == JOY_BUTTON_DPAD_LEFT:
-			choose_mode(1)
+			choose_mode(wanted_count - 1)
 		elif event.button_index == JOY_BUTTON_DPAD_RIGHT:
-			choose_mode(2)
+			choose_mode(wanted_count + 1)
 		elif event.button_index == JOY_BUTTON_DPAD_UP:
 			step_menu_focus(-1)
 		elif event.button_index == JOY_BUTTON_DPAD_DOWN:
@@ -328,7 +388,7 @@ func _input(event: InputEvent) -> void:
 			stick_ready = true
 		elif stick_ready:
 			stick_ready = false
-			choose_mode(2 if event.axis_value > 0.0 else 1)
+			choose_mode(wanted_count + (1 if event.axis_value > 0.0 else -1))
 			get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_Y:
 		if absf(event.axis_value) < 0.5:
@@ -343,7 +403,7 @@ func _input(event: InputEvent) -> void:
 ## START (the name fields are skipped: they need a keyboard anyway).
 func step_menu_focus(step: int) -> void:
 	var stops: Array = []
-	for id in [1, 2]:
+	for id in range(1, 5):
 		var button := device_buttons.get(id) as Button
 		if button != null and button.is_visible_in_tree():
 			stops.append(button)
@@ -553,8 +613,6 @@ func quit_game() -> void:
 
 
 func choose_mode(mode: int) -> void:
-	button_one.set_pressed_no_signal(mode == 1)
-	button_two.set_pressed_no_signal(mode == 2)
 	set_mode(mode)
 
 
@@ -562,6 +620,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if menu_layer != null or pause_layer != null or not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	if event.keycode == KEY_F2:
-		Players.count = 3 - Players.count
+		Players.count = Players.count % 4 + 1
 		Players.save_config()
 		get_tree().reload_current_scene()

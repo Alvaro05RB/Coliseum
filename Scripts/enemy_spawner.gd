@@ -213,8 +213,8 @@ func wipe(effect_scene: PackedScene) -> void:
 		release(enemy)
 
 
-## Enemies get more HP in endless mode. The original max_hp is remembered the
-## first time, so reusing an enemy from the pool doesn't stack the multiplier.
+## The original max_hp is remembered so reusing a pooled enemy doesn't stack
+## the co-op or endless multiplier.
 func apply_hp_multiplier(enemy: Node2D) -> void:
 	if enemy.get("max_hp") == null:
 		return

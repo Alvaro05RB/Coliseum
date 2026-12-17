@@ -46,9 +46,6 @@ extends Node
 @export var max_extra_enemies: int = 2
 ## The arena never has more than this many enemies alive (before co-op).
 @export var max_arena_enemies: int = 14
-## Co-op: the arena allows this many times more enemies per extra player
-## (0.5 = 2 players get 50% more).
-@export var coop_enemy_bonus: float = 0.5
 
 @export_group("Phases")
 ## Seconds of calm (no summons) between a boss dying and the next phase.
@@ -78,7 +75,6 @@ extends Node
 	preload("res://Scenes/EnemyFase3Ranged.tscn"): 3,  # archers: deadly in a line
 	preload("res://Scenes/Phase4_Enemy2.tscn"): 3,
 }
-@export var enemy_cap_coop_extra: int = 1
 
 @export_group("Power-ups")
 ## Seconds between power-ups in phase 1...
@@ -499,7 +495,7 @@ func get_enemy_pool(is_air: bool) -> Array:
 func is_enemy_capped(scene: PackedScene) -> bool:
 	if scene == null or not enemy_caps.has(scene):
 		return false
-	var cap: int = enemy_caps[scene] + (Players.count - 1) * enemy_cap_coop_extra
+	var cap: int = enemy_caps[scene] + Players.enemy_type_cap_bonus()
 	var alive := 0
 	for enemy in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("flying_enemies"):
 		# Pooled enemies are hidden; dying ones don't count anymore
@@ -530,7 +526,7 @@ func get_spawn_speed_at(progress: float) -> float:
 
 ## How many more enemies each spawner can have alive (0 at the start).
 func get_extra_enemies() -> int:
-	return get_extra_enemies_at(get_phase_progress()) + (Players.count - 1)
+	return get_extra_enemies_at(get_phase_progress()) + Players.enemy_type_cap_bonus()
 
 
 ## Most enemies alive in the whole arena right now (all spawners together):
@@ -547,7 +543,7 @@ func get_max_enemies_at(progress: float) -> int:
 	if is_endless():
 		count += (endless_cycle + 1) * endless_max_enemies_growth
 	count = minf(count, max_arena_enemies)
-	return int(round(count * (1.0 + (Players.count - 1) * coop_enemy_bonus)))
+	return int(round(count * Players.enemy_count_scale()))
 
 
 ## True if the arena has room for one more enemy. Enemies being summoned
@@ -584,29 +580,35 @@ func get_extra_enemies_at(progress: float) -> int:
 
 ## Seconds between power-ups (the coliseum asks): shorter every phase.
 func get_power_up_interval() -> float:
+	var interval: float = 0.0
 	if is_endless():
-		return endless_power_up_interval
-	return maxf(power_up_interval - phase_index * power_up_interval_per_phase, endless_power_up_interval)
+		interval = endless_power_up_interval
+	else:
+		interval = maxf(power_up_interval - phase_index * power_up_interval_per_phase, endless_power_up_interval)
+	return interval * Players.power_up_interval_scale()
 
 
 ## Most power-ups lying on the map at the same time.
 func get_max_power_ups() -> int:
-	return endless_max_power_ups if is_endless() else max_power_ups
+	var base_count := endless_max_power_ups if is_endless() else max_power_ups
+	return base_count + Players.extra_power_up_slots()
 
 
 ## A random power-up kind, with First aid more likely in endless mode.
 func pick_power_up_kind() -> String:
 	var chance := endless_first_aid_chance if is_endless() else first_aid_chance
+	chance = minf(chance + maxf(float(Players.count - 2), 0.0) * 0.05, 0.8)
 	if randf() < chance:
 		return "first_aid"
 	return ["shield", "piercing", "blood_hunt", "explosive"].pick_random()
 
 
-## Enemies' HP is multiplied by this (more every endless cycle).
+## Enemies get scaled HP in co-op and more every endless cycle.
 func get_enemy_hp_multiplier() -> float:
-	if not is_endless():
-		return 1.0
-	return 1.0 + endless_cycle * endless_enemy_hp_growth
+	var multiplier := Players.enemy_hp_scale()
+	if is_endless():
+		multiplier *= 1.0 + endless_cycle * endless_enemy_hp_growth
+	return multiplier
 
 
 # ---------------------------------------------------------------------------
