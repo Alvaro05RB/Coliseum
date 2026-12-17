@@ -112,7 +112,7 @@ static func setup_inputs() -> void:
 				if event is InputEventKey:
 					InputMap.action_erase_event(input_action, event)
 			var key_event := InputEventKey.new()
-			key_event.physical_keycode = int(key_bindings[player_id][action])
+			key_event.physical_keycode = int(key_bindings[player_id][action]) as Key
 			InputMap.action_add_event(input_action, key_event)
 	set_p1_arrows(count < 2 or devices.get(2, "keyboard") != "keyboard")
 
@@ -144,13 +144,13 @@ static func rebind_pad_button(player_id: int, action: String, button: int) -> bo
 
 
 static func pad_button_name(button: int) -> String:
-	var names := {
+	var button_names := {
 		JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
 		JOY_BUTTON_BACK: "BACK", JOY_BUTTON_GUIDE: "GUIDE", JOY_BUTTON_START: "START",
 		JOY_BUTTON_DPAD_UP: "DPAD UP", JOY_BUTTON_DPAD_DOWN: "DPAD DOWN",
 		JOY_BUTTON_DPAD_LEFT: "DPAD LEFT", JOY_BUTTON_DPAD_RIGHT: "DPAD RIGHT",
 	}
-	return str(names.get(button, "BUTTON %d" % button))
+	return str(button_names.get(button, "BUTTON %d" % button))
 
 
 static func set_p1_arrows(enabled: bool) -> void:

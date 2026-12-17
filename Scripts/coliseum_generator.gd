@@ -1225,7 +1225,7 @@ func get_next_move(from: Vector2i, goal: Vector2i, prefer_jump: bool = false) ->
 			var total_cost := navigation_move_cost(from, move) + float(field[move])
 			if total_cost > best_total_cost + 0.75 or float(field[move]) >= float(field[from]):
 				continue
-			var rise := from.y - move.y
+			var rise: int = from.y - move.y
 			if rise > jump_rise or (rise == jump_rise and total_cost < best_total_cost + 0.01):
 				jump_choice = move
 				jump_rise = rise
