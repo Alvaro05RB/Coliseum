@@ -18,7 +18,10 @@ var settings_box: VBoxContainer = null
 var settings_player_selector: OptionButton = null
 var settings_scheme_selector: OptionButton = null
 var settings_status: Label = null
-var tutorial_dialog: AcceptDialog = null
+var tutorial_layer: CanvasLayer = null
+var tutorial_view: Control = null
+var tutorial_profile_selector: OptionButton = null
+var tutorial_diagrams: Array[Control] = []
 var rebinding_action: String = ""
 var rebinding_scheme: String = "keyboard"
 var rebinding_player: int = 1
@@ -470,21 +473,101 @@ func close_controls_menu() -> void:
 
 
 func show_tutorial() -> void:
-	if tutorial_dialog != null:
+	if tutorial_layer != null:
 		return
-	tutorial_dialog = AcceptDialog.new()
-	tutorial_dialog.title = "HOW TO PLAY"
-	tutorial_dialog.dialog_text = "MOVE and JUMP between platforms. ATTACK with sword or ranged form. DASH avoids attacks; REWIND returns you to a recent position and restores lost health.\n\nIn Melee form, swing near a parryable projectile to send it back. Watch enemy wind-ups, then punish their recovery. Enemies vary their target, pace and jumps. Arena traps warn before activating and can hurt everyone. Collect power-ups; the purple time snare slows nearby enemies briefly.\n\nChange keyboard and gamepad bindings in CHANGE CONTROLS. Each player has a saved gamepad profile; the left stick remains available for analog movement."
-	tutorial_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
-	tutorial_dialog.confirmed.connect(close_tutorial)
-	add_child(tutorial_dialog)
-	tutorial_dialog.popup_centered(Vector2i(640, 360))
+	tutorial_layer = CanvasLayer.new()
+	tutorial_layer.layer = 120
+	tutorial_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(tutorial_layer)
+	tutorial_view = Control.new()
+	tutorial_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_view.process_mode = Node.PROCESS_MODE_ALWAYS
+	tutorial_view.mouse_filter = Control.MOUSE_FILTER_STOP
+	tutorial_layer.add_child(tutorial_view)
+	var background := ColorRect.new()
+	background.color = Color(0.025, 0.015, 0.05, 0.94)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_view.add_child(background)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_view.add_child(centre)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(1020, 590)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color("#100b1b")
+	panel_style.border_color = Color("#79539b")
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(12)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	centre.add_child(panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 22)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_right", 22)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	margin.add_child(content)
+	var title := Label.new()
+	title.text = "HOW TO PLAY"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color("#f4edff"))
+	content.add_child(title)
+	var profile_row := HBoxContainer.new()
+	profile_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var profile_label := Label.new()
+	profile_label.text = "SHOW PROFILE:"
+	profile_row.add_child(profile_label)
+	tutorial_profile_selector = OptionButton.new()
+	for id in range(1, 5):
+		tutorial_profile_selector.add_item("PLAYER %d" % id)
+	tutorial_profile_selector.item_selected.connect(update_tutorial_diagrams)
+	profile_row.add_child(tutorial_profile_selector)
+	content.add_child(profile_row)
+	var diagrams := HBoxContainer.new()
+	diagrams.add_theme_constant_override("separation", 12)
+	content.add_child(diagrams)
+	tutorial_diagrams.clear()
+	for scheme in ["keyboard", "gamepad"]:
+		var diagram := Control.new()
+		diagram.set_script(load("res://Scripts/how_to_play_diagram.gd"))
+		diagram.set("scheme", scheme)
+		diagram.set("player_id", 1)
+		diagram.custom_minimum_size = Vector2(480, 315)
+		diagram.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		diagram.queue_redraw()
+		diagrams.add_child(diagram)
+		tutorial_diagrams.append(diagram)
+	var help := Label.new()
+	help.text = "Move and jump across the arena. Attack in Melee or Ranged form; dash to evade and rewind to recover recent health.\nParry projectiles with a Melee swing. Traps warn before they hit everyone; the purple time snare slows enemies. Remap either device in CHANGE CONTROLS."
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.add_theme_font_size_override("font_size", 14)
+	content.add_child(help)
+	var close := Button.new()
+	close.text = "BACK"
+	close.pressed.connect(close_tutorial)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	content.add_child(close)
+	tutorial_profile_selector.grab_focus()
+
+
+func update_tutorial_diagrams(index: int) -> void:
+	for diagram in tutorial_diagrams:
+		diagram.set("player_id", index + 1)
+		diagram.queue_redraw()
 
 
 func close_tutorial() -> void:
-	if tutorial_dialog != null:
-		tutorial_dialog.queue_free()
-		tutorial_dialog = null
+	if tutorial_layer != null:
+		tutorial_layer.queue_free()
+	tutorial_layer = null
+	tutorial_view = null
+	tutorial_profile_selector = null
+	tutorial_diagrams.clear()
 
 
 func clean_name(value: String, fallback: String) -> String:
@@ -493,12 +576,17 @@ func clean_name(value: String, fallback: String) -> String:
 
 
 func _input(event: InputEvent) -> void:
-	if tutorial_dialog != null and tutorial_dialog.visible:
+	if tutorial_view != null and tutorial_view.visible:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			close_tutorial()
 			get_viewport().set_input_as_handled()
-		elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
+		elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B:
 			close_tutorial()
+			get_viewport().set_input_as_handled()
+		elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT] and tutorial_profile_selector != null:
+			var direction := -1 if event.button_index == JOY_BUTTON_DPAD_LEFT else 1
+			tutorial_profile_selector.select(wrapi(tutorial_profile_selector.selected + direction, 0, tutorial_profile_selector.item_count))
+			update_tutorial_diagrams(tutorial_profile_selector.selected)
 			get_viewport().set_input_as_handled()
 		return
 	if settings_layer != null:
