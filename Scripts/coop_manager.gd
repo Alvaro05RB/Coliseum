@@ -318,6 +318,9 @@ func toggle_device(id: int) -> void:
 
 ## Device buttons and the controls text, for the mode and devices chosen.
 func refresh_controls() -> void:
+	var setup_error := device_setup_error()
+	if start_button != null:
+		start_button.disabled = not setup_error.is_empty()
 	for id in range(1, 5):
 		var row := player_rows.get(id) as Control
 		if row != null:
@@ -339,6 +342,10 @@ func refresh_controls() -> void:
 			lines.append("P%d keyboard (rebind in CHANGE CONTROLS)" % id)
 	if wanted_count == 1:
 		lines.append("P1 can also use the first connected gamepad")
+	if wanted_count > 2:
+		lines.append("Use gamepads for players 3 and 4")
+	if not setup_error.is_empty():
+		lines.append(setup_error)
 	lines.append("Menu with pad: left/right = mode, up/down + A = choose, Start = play")
 	lines.append("Esc / Start: pause menu")
 	controls_hint.text = "\n".join(lines)
@@ -356,12 +363,19 @@ func make_name_edit(placeholder: String, value: String) -> LineEdit:
 
 func set_mode(mode: int) -> void:
 	wanted_count = clampi(mode, 1, 4)
+	if wanted_count > 2:
+		for id in range(3, 5):
+			wanted_devices[id] = "gamepad"
 	if count_selector != null:
 		count_selector.select(wanted_count - 1)
 	refresh_controls()
 
 
 func start_game() -> void:
+	var setup_error := device_setup_error()
+	if not setup_error.is_empty():
+		controls_hint.text = setup_error
+		return
 	for id in range(1, 5):
 		Players.names[id] = clean_name((player_edits[id] as LineEdit).text, "P%d" % id)
 	Players.menu_done = true
@@ -381,6 +395,24 @@ func start_game() -> void:
 	for p in get_tree().get_nodes_in_group("player"):
 		p.call("refresh_name")
 	get_tree().call_group("run", "update_labels")
+
+
+func device_setup_error() -> String:
+	if wanted_count <= 1:
+		return ""
+	var keyboard_count := 0
+	var gamepad_count := 0
+	for id in range(1, wanted_count + 1):
+		if wanted_devices.get(id, "keyboard") == "gamepad":
+			gamepad_count += 1
+		else:
+			keyboard_count += 1
+	if keyboard_count > 2:
+		return "Only two players can share one keyboard. Set the others to GAMEPAD."
+	var connected_gamepads := Input.get_connected_joypads().size()
+	if gamepad_count > connected_gamepads:
+		return "Connect %d more gamepad(s), or change the device selections." % (gamepad_count - connected_gamepads)
+	return ""
 
 
 func show_controls_menu() -> void:
@@ -445,7 +477,7 @@ func refresh_controls_menu() -> void:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
 		var button := Button.new()
-		button.text = OS.get_keycode_string(int(Players.key_bindings[rebinding_player][action])) if rebinding_scheme == "keyboard" else Players.pad_button_name(int(Players.pad_bindings[rebinding_player][action]))
+		button.text = Players.key_binding_name(rebinding_player, action) if rebinding_scheme == "keyboard" else Players.pad_button_name(int(Players.pad_bindings[rebinding_player][action]))
 		button.pressed.connect(begin_rebind.bind(action, rebinding_scheme))
 		row.add_child(button)
 		settings_box.add_child(row)

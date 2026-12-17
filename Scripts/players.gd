@@ -9,6 +9,7 @@ const P1_ARROWS := {
 
 const PLAYER_ACTIONS := ["move_left", "move_right", "jump", "attack", "dash", "rewind"]
 const PAD_ACTIONS := ["move_left", "move_right", "jump", "attack", "dash", "rewind"]
+const DEFAULT_KEY_ALTERNATES := {1: {"jump": [KEY_SPACE]}}
 const DEFAULT_KEY_BINDINGS := {
 	1: {"move_left": KEY_A, "move_right": KEY_D, "jump": KEY_W, "attack": KEY_J, "dash": KEY_SHIFT, "rewind": KEY_C},
 	2: {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "jump": KEY_UP, "attack": KEY_PERIOD, "dash": KEY_SLASH, "rewind": KEY_COMMA},
@@ -32,7 +33,7 @@ static var names: Dictionary = {1: "P1", 2: "P2", 3: "P3", 4: "P4"}
 ## "keyboard" or "gamepad" for each player (chosen in the start menu).
 ## Gamepads go to gamepad players in order of player id. Playing alone, P1
 ## can use both keyboard and the first connected gamepad.
-static var devices: Dictionary = {1: "keyboard", 2: "keyboard", 3: "keyboard", 4: "keyboard"}
+static var devices: Dictionary = {1: "keyboard", 2: "keyboard", 3: "gamepad", 4: "gamepad"}
 static var last_hitter: int = 1
 ## True if the last hit was a melee one (sword or Melee dash): some bosses
 ## take bonus damage from it, so the riskier form pays off.
@@ -114,6 +115,12 @@ static func setup_inputs() -> void:
 			var key_event := InputEventKey.new()
 			key_event.physical_keycode = int(key_bindings[player_id][action]) as Key
 			InputMap.action_add_event(input_action, key_event)
+			for alternate_key in DEFAULT_KEY_ALTERNATES.get(player_id, {}).get(action, []):
+				if int(alternate_key) == int(key_bindings[player_id][action]):
+					continue
+				var alternate_event := InputEventKey.new()
+				alternate_event.physical_keycode = int(alternate_key) as Key
+				InputMap.action_add_event(input_action, alternate_event)
 	set_p1_arrows(count < 2 or devices.get(2, "keyboard") != "keyboard")
 
 
@@ -126,6 +133,9 @@ static func rebind_key(player_id: int, action: String, key: Key) -> bool:
 				continue
 			if int(key_bindings[other_id][other_action]) == key:
 				return false
+			for alternate_key in DEFAULT_KEY_ALTERNATES.get(other_id, {}).get(other_action, []):
+				if int(alternate_key) == int(key):
+					return false
 	key_bindings[player_id][action] = key
 	setup_inputs()
 	save_config()
@@ -151,6 +161,14 @@ static func pad_button_name(button: int) -> String:
 		JOY_BUTTON_DPAD_LEFT: "DPAD LEFT", JOY_BUTTON_DPAD_RIGHT: "DPAD RIGHT",
 	}
 	return str(button_names.get(button, "BUTTON %d" % button))
+
+
+static func key_binding_name(player_id: int, action: String) -> String:
+	var key_name := OS.get_keycode_string(int(key_bindings[player_id][action])).to_upper()
+	for alternate_key in DEFAULT_KEY_ALTERNATES.get(player_id, {}).get(action, []):
+		if int(alternate_key) != int(key_bindings[player_id][action]):
+			key_name += " / " + OS.get_keycode_string(int(alternate_key)).to_upper()
+	return key_name
 
 
 static func set_p1_arrows(enabled: bool) -> void:

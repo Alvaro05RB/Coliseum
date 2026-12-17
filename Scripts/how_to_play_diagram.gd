@@ -38,7 +38,7 @@ func draw_mappings(font: Font) -> void:
 		var action: String = ACTIONS[index]
 		var value := ""
 		if scheme == "keyboard":
-			value = OS.get_keycode_string(int(Players.key_bindings[player_id][action])).to_upper()
+			value = Players.key_binding_name(player_id, action)
 		else:
 			value = Players.pad_button_name(int(Players.pad_bindings[player_id][action]))
 		var y := 55.0 + row_step * index
