@@ -492,7 +492,9 @@ func show_tutorial() -> void:
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tutorial_view.add_child(centre)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1020, 590)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var panel_size := Vector2(minf(1020.0, viewport_size.x - 24.0), minf(590.0, viewport_size.y - 24.0))
+	panel.custom_minimum_size = panel_size
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color("#100b1b")
 	panel_style.border_color = Color("#79539b")
@@ -501,13 +503,13 @@ func show_tutorial() -> void:
 	panel.add_theme_stylebox_override("panel", panel_style)
 	centre.add_child(panel)
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 22)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_right", 22)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	panel.add_child(margin)
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
+	content.add_theme_constant_override("separation", 5)
 	margin.add_child(content)
 	var title := Label.new()
 	title.text = "HOW TO PLAY"
@@ -527,22 +529,23 @@ func show_tutorial() -> void:
 	profile_row.add_child(tutorial_profile_selector)
 	content.add_child(profile_row)
 	var diagrams := HBoxContainer.new()
-	diagrams.add_theme_constant_override("separation", 12)
+	diagrams.add_theme_constant_override("separation", 10)
 	content.add_child(diagrams)
 	tutorial_diagrams.clear()
+	var diagram_height := clampf(viewport_size.y - 230.0, 160.0, 315.0)
 	for scheme in ["keyboard", "gamepad"]:
 		var diagram := Control.new()
 		diagram.set_script(load("res://Scripts/how_to_play_diagram.gd"))
 		diagram.set("scheme", scheme)
 		diagram.set("player_id", 1)
-		diagram.custom_minimum_size = Vector2(480, 315)
+		diagram.custom_minimum_size = Vector2((panel_size.x - 58.0) / 2.0, diagram_height)
 		diagram.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		diagram.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		diagram.queue_redraw()
 		diagrams.add_child(diagram)
 		tutorial_diagrams.append(diagram)
 	var help := Label.new()
-	help.text = "Move and jump across the arena. Attack in Melee or Ranged form; dash to evade and rewind to recover recent health.\nParry projectiles with a Melee swing. Traps warn before they hit everyone; the purple time snare slows enemies. Remap either device in CHANGE CONTROLS."
+	help.text = "Move, jump and attack. Dash to evade; rewind to recover health. Parry with Melee. Watch for traps; collect power-ups."
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", 14)
