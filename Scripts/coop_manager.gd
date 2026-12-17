@@ -213,7 +213,7 @@ func show_menu() -> void:
 	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var background := ColorRect.new()
-	background.color = Color(0.04, 0.02, 0.08, 0.9)
+	background.color = Color(0.025, 0.015, 0.045, 1.0)
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	menu_layer.add_child(background)
 
@@ -812,7 +812,7 @@ func make_menu_layer(title_text: String, title_color: Color) -> VBoxContainer:
 	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var background := ColorRect.new()
-	background.color = Color(0.04, 0.02, 0.08, 0.8)
+	background.color = Color(0.025, 0.015, 0.045, 1.0)
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pause_layer.add_child(background)
 
