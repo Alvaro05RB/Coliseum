@@ -7,18 +7,18 @@
 - En Normal, la vida calculada de los jefes se reduce al 72 % de la actual; el daño recibido por el jugador baja al 85 %, y la vida de los enemigos al 90 %.
 - En Tryhard, la vida de los jefes baja al 80 % de la actual, el daño recibido sube al 130 % y la vida de los enemigos al 115 %.
 - Estas escalas de dificultad se aplican además del escalado existente por número de jugadores. La vida de jefes también escala después del mínimo configurado, para que Normal sí reduzca los jefes que usan ese mínimo.
-- Las animaciones de carrera `Melee_Run` y `Ranged_Run` pasan de 10 a 12 fps de reproducción. Esto suaviza el movimiento visual, pero no aumenta los FPS reales del juego.
+- Las animaciones `Melee_Run` y `Ranged_Run` se mantienen en 10 fps de reproducción; su velocidad visual no era la causa de los FPS bajos.
 - La probabilidad base de curación pasa a un mínimo de 50 % en Normal y 30 % en Tryhard. Tras dos o cuatro resultados seguidos sin cura, respectivamente, el siguiente lanzamiento de power-up garantiza una cura. El contador mide lanzamientos generados, no objetos recogidos.
 
 ## Hallazgos
 
 ### Rendimiento
 
-No encontré un límite declarado de FPS ni cambios de `Engine.time_scale` en el código revisado. Ejecuté un benchmark gráfico temporal en Godot 4.7.2 con una ventana de 60 Hz y VSync desactivado: con el juego y la oleada de fase 1 dio 32 FPS de mediana, 30 FPS en el percentil 10, 1,75 ms de física y 36 draw calls. Al retirar la escena del juego, el benchmark vacío siguió en 37 FPS de mediana y 30 FPS en el percentil 10, con 0,15 ms de física y 0 draw calls. La escena del juego solo reduce unos 5 FPS; la limitación principal persiste sin ella, fuera de la simulación del juego.
+No encontré un límite declarado de FPS ni cambios de `Engine.time_scale` en el código revisado. Ejecuté un benchmark gráfico temporal en Godot 4.7.2: con Forward+ y VSync desactivado, el juego dio 32 FPS de mediana y la escena vacía 37 FPS. Con GL Compatibility y VSync activo, el juego dio 60 FPS estables (percentil 10 también 60), la escena vacía 60 FPS; la física del juego consumió 2,64 ms por frame. El proyecto ahora selecciona GL Compatibility por defecto y usa la Radeon 780M integrada; Forward+ había seleccionado la RTX 5050 y daba ~30 FPS.
 
-La medición no apunta a pathfinding ni a física como causa. No identifica aún qué componente externo limita el bucle gráfico del proceso (por ejemplo, el compositor/controlador de pantalla o el entorno del editor), pero demuestra que optimizar enemigos no resolvería por sí solo el suelo de ~30 FPS. No se encontró un tope de FPS del proyecto y el benchmark confirmó `Engine.max_fps = 0`.
+La diferencia grande entre renderers apunta a la ruta Forward+ de este portátil como causa del límite cercano a 30 FPS. GL Compatibility resuelve el síntoma en la prueba gráfica sin tocar las mecánicas. No se encontró un tope del proyecto; el benchmark confirmó `Engine.max_fps = 0`.
 
-Hay candidatos que podrían añadir coste durante una oleada concurrida: varios enemigos recorren el grupo completo de enemigos para separación y colisiones entre aliados, y algunos actores/dibujos personalizados llaman a `queue_redraw()` cada frame. En la prueba base no dominaron el resultado frente al benchmark vacío. Una comparación con una oleada densa sigue siendo necesaria para medir su coste incremental.
+Hay candidatos que podrían añadir coste durante una oleada concurrida: varios enemigos recorren el grupo completo de enemigos para separación y colisiones entre aliados, y algunos actores/dibujos personalizados llaman a `queue_redraw()` cada frame. La física permaneció por debajo de 3 ms en la prueba, así que no parecen ser el motivo del límite a 30 FPS.
 
 ### Jefes, curación y dificultad
 
@@ -40,4 +40,4 @@ El enemigo melee común usa una gráfica de navegación por celdas, campos de co
 
 ## Comprobación
 
-`git diff --check` no detectó errores de whitespace. No se pudo hacer comprobación de parseo/ejecución: el workflow del editor indicó que no encontró el binario de Godot.
+`git diff --check` no detectó errores de whitespace. El benchmark gráfico temporal se eliminó después de las mediciones. Se comprobó el arranque y la ejecución de la escena con GL Compatibility; fase 1 validó su mapa.
