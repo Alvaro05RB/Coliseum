@@ -14,11 +14,11 @@
 
 ### Rendimiento
 
-No encontré un límite declarado de FPS ni cambios de `Engine.time_scale` en el código revisado. Ejecuté un benchmark gráfico temporal en Godot 4.7.2: con Forward+ y VSync desactivado, el juego dio 32 FPS de mediana y la escena vacía 37 FPS. Con GL Compatibility y VSync activo, el juego dio 60 FPS estables (percentil 10 también 60), la escena vacía 60 FPS; la física del juego consumió 2,64 ms por frame. El proyecto ahora selecciona GL Compatibility por defecto y usa la Radeon 780M integrada; Forward+ había seleccionado la RTX 5050 y daba ~30 FPS.
+No encontré un límite declarado de FPS ni cambios de `Engine.time_scale` en el código revisado. Repetí el benchmark gráfico temporal de Godot 4.7.2 con el portátil conectado, pantalla a 165 Hz y VSync activo. Con Forward+ dio 152 FPS de mediana y 149 FPS en el percentil 10; con GL Compatibility dio 165 FPS de mediana y 164 FPS en el percentil 10. En ambos casos la escena vacía también alcanzó la tasa de refresco. La batería seguía al 6 % y cargando. La medición anterior de ~30 FPS se hizo antes de comprobar que el portátil estaba casi descargado; enchufado, Forward+ rinde bien.
 
-La diferencia grande entre renderers apunta a la ruta Forward+ de este portátil como causa del límite cercano a 30 FPS. GL Compatibility resuelve el síntoma en la prueba gráfica sin tocar las mecánicas. No se encontró un tope del proyecto; el benchmark confirmó `Engine.max_fps = 0`.
+No se justifica forzar GL Compatibility ni llevar ese cambio a `master`: Forward+ ya alcanza ~150 FPS en el estado enchufado y conserva el renderer preferido del proyecto. No se encontró un tope del proyecto; el benchmark confirmó `Engine.max_fps = 0`.
 
-Hay candidatos que podrían añadir coste durante una oleada concurrida: varios enemigos recorren el grupo completo de enemigos para separación y colisiones entre aliados, y algunos actores/dibujos personalizados llaman a `queue_redraw()` cada frame. La física permaneció por debajo de 3 ms en la prueba, así que no parecen ser el motivo del límite a 30 FPS.
+Hay candidatos que podrían añadir coste durante una oleada concurrida: varios enemigos recorren el grupo completo de enemigos para separación y colisiones entre aliados, y algunos actores/dibujos personalizados llaman a `queue_redraw()` cada frame. La física permaneció por debajo de 2 ms con Forward+, así que no parecen ser un problema en la oleada probada.
 
 ### Jefes, curación y dificultad
 
@@ -40,4 +40,4 @@ El enemigo melee común usa una gráfica de navegación por celdas, campos de co
 
 ## Comprobación
 
-`git diff --check` no detectó errores de whitespace. El benchmark gráfico temporal se eliminó después de las mediciones. Se comprobó el arranque y la ejecución de la escena con GL Compatibility; fase 1 validó su mapa.
+`git diff --check` no detectó errores de whitespace. El benchmark gráfico temporal se eliminó después de las mediciones. Ambas rutas gráficas arrancaron la escena y validaron el mapa de fase 1.
