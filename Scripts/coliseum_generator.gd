@@ -29,6 +29,15 @@ const BACKGROUND_TILE := Vector2i(0, 1)
 const BACKGROUND_LIGHT_TILE := Vector2i(1, 1)
 const GROUND_SPAWNER_TILE := Vector2i(2, 1)
 const AIR_SPAWNER_TILE := Vector2i(3, 1)
+const NAV_WALK_COST: float = 1.0
+const NAV_JUMP_BASE_COST: float = 1.05
+const NAV_JUMP_TILE_COST: float = 0.15
+const NAV_JUMP_RISE_COST: float = 0.08
+const NAV_JUMP_DROP_COST: float = 0.04
+const NAV_FALL_BASE_COST: float = 1.8
+const NAV_FALL_TILE_COST: float = 0.12
+const NAV_COST_EPSILON: float = 0.0001
+const NAV_INFINITY: float = 1.0e20
 
 @export_group("Seed")
 ## Seed of the coliseum. 0 = pick a random one (it is printed in the Output).
@@ -114,7 +123,7 @@ var relocate_time_left: float = 0.0
 # Pathfinding for enemies (see "Pathfinding for enemies" below)
 var nav_moves: Dictionary = {}     # cell -> cells reachable with one move
 var nav_incoming: Dictionary = {}  # cell -> cells that reach it with one move
-var nav_fields: Dictionary = {}    # goal cell -> distance field
+var nav_fields: Dictionary = {}    # goal cell -> estimated movement-cost field
 
 var power_up_time_left: float = 0.0
 
@@ -128,7 +137,8 @@ func _ready() -> void:
 	var start_seed := map_seed
 	if start_seed == 0:
 		start_seed = randi_range(1, 999999)
-	generate(start_seed)
+	if not generate(start_seed):
+		push_error("Coliseum: generation failed; check the exported layout settings")
 
 
 ## Picks the tile theme for this game. It uses Godot's normal random numbers
@@ -160,11 +170,16 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Builds, validates and paints a coliseum. Returns true if it is valid.
 func generate(new_seed: int, verbose: bool = true) -> bool:
 	current_seed = new_seed
+	last_attempts = 0
+	last_used_fallback = false
+	if not validate_settings():
+		if verbose:
+			print_report(false)
+		return false
+
 	rng.seed = new_seed
 
 	var ok := false
-	last_attempts = 0
-	last_used_fallback = false
 	while last_attempts < max_attempts and not ok:
 		last_attempts += 1
 		build_layout()
@@ -173,8 +188,12 @@ func generate(new_seed: int, verbose: bool = true) -> bool:
 	# Last resort: remove whatever is broken
 	if not ok:
 		last_used_fallback = true
-		repair_layout()
+		build_fallback_layout()
 		ok = validate()
+	if not ok:
+		if verbose:
+			print_report(false)
+		return false
 
 	clear_navigation()  # new map: the enemies need a new graph
 	choose_spawner_cells()
@@ -188,6 +207,55 @@ func generate(new_seed: int, verbose: bool = true) -> bool:
 	if verbose:
 		print_report(ok)
 	return ok
+
+
+func validate_settings() -> bool:
+	var problems: Array[String] = []
+	var min_width := 2 * max_platform_length + 8 if symmetric else max_platform_length + 4
+	var min_height := maxi(8, max_jump_height + player_height_tiles + 4)
+	if width < min_width:
+		problems.append("width must be at least %d for the configured platform size" % min_width)
+	if height < min_height:
+		problems.append("height must be at least %d for the configured jump and player height" % min_height)
+	if max_jump_height < 1 or max_jump_distance < 1:
+		problems.append("jump height and distance must be at least 1 tile")
+	if player_height_tiles < 1:
+		problems.append("player_height_tiles must be at least 1")
+	if platform_tiers < 0 or min_platforms_per_tier < 0 or max_platforms_per_tier < min_platforms_per_tier:
+		problems.append("platform tier counts must be non-negative and max must be at least min")
+	if min_platform_length < 1 or max_platform_length < min_platform_length:
+		problems.append("platform lengths must be positive and max must be at least min")
+	if pillar_count < 0 or ground_spawner_count < 0 or air_spawner_count < 0:
+		problems.append("pillar and spawner counts must be non-negative")
+	if ground_spawner_count > 0 and ground_spawner_scene == null:
+		problems.append("ground_spawner_scene is required when ground_spawner_count is positive")
+	if air_spawner_count > 0 and air_spawner_scene == null:
+		problems.append("air_spawner_scene is required when air_spawner_count is positive")
+	if spawner_min_distance_to_player < 0:
+		problems.append("spawner_min_distance_to_player must be non-negative")
+	if relocate_interval <= 0.0 or power_up_interval <= 0.0:
+		problems.append("relocate_interval and power_up_interval must be greater than zero")
+	if spawners_to_move < 0 or max_power_ups < 0:
+		problems.append("spawners_to_move and max_power_ups must be non-negative")
+	if player_feet_offset < 0.0:
+		problems.append("player_feet_offset must be non-negative")
+	if max_attempts < 1:
+		problems.append("max_attempts must be at least 1")
+	if not problems.is_empty():
+		errors = problems
+		return false
+	return true
+
+
+func build_fallback_layout() -> void:
+	grid = []
+	for y in height:
+		var row: Array[int] = []
+		for x in width:
+			row.append(EMPTY)
+		grid.append(row)
+	fill_borders()
+	reachable = find_reachable_cells()
 
 
 func print_report(ok: bool) -> void:
@@ -389,7 +457,7 @@ func get_moves(cell: Vector2i) -> Array:
 			if dx == 0 and dy == 0:
 				continue
 			var target := Vector2i(cell.x + dx, cell.y + dy)
-			if is_standable(target.x, target.y) and jump_path_clear(cell, target):
+			if not moves.has(target) and is_standable(target.x, target.y) and jump_path_clear(cell, target):
 				moves.append(target)
 
 	return moves
@@ -515,7 +583,7 @@ func paint_tiles() -> void:
 ## there, otherwise a plain (or lit) panel. Used again when spawners move.
 func refresh_background_cell(cell: Vector2i) -> void:
 	var bg_tile := BACKGROUND_TILE
-	if (cell.x * 3 + cell.y * 5) % 11 == 0:
+	if posmod(hash(Vector3i(cell.x, cell.y, current_seed)), 11) == 0:
 		bg_tile = BACKGROUND_LIGHT_TILE
 	if ground_spawner_cells.has(cell):
 		bg_tile = GROUND_SPAWNER_TILE
@@ -1031,10 +1099,10 @@ func cell_to_world(cell: Vector2i) -> Vector2:
 # 1. Navigation graph: every cell the player can stand on, and the cells it
 #    can get to with ONE move (walk, fall or jump, from get_moves()). Built
 #    once per map, the first time an enemy asks.
-# 2. Distance field: for a goal cell (where the player stands), how many
-#    moves every cell needs to get there. It is a breadth-first search that
-#    starts AT the goal and goes backwards. One search serves every enemy.
-# 3. Each enemy takes the move that lowers its distance. Dead ends (like a
+# 2. Cost field: for a goal cell (where the player stands), the estimated
+#    movement cost from every cell to it. Dijkstra starts at the goal and
+#    searches backwards. One search serves every enemy.
+# 3. Each enemy takes the move that lowers its cost. Dead ends (like a
 #    pillar top with no way up) are never "closer", so they are never chosen.
 # ---------------------------------------------------------------------------
 
@@ -1057,22 +1125,28 @@ func build_navigation() -> void:
 			nav_incoming[target].append(cell)
 
 
-## Moves needed from every cell to reach "goal" (cells that can't reach it
-## are not in the Dictionary). Results are remembered for each goal.
+## Estimated movement cost from each cell to "goal" (unreachable cells are
+## not in the Dictionary). Results are remembered for each goal.
 func get_distance_field(goal: Vector2i) -> Dictionary:
 	if nav_moves.is_empty():
 		build_navigation()
 	if nav_fields.has(goal):
 		return nav_fields[goal]
 
-	var field := {goal: 0}
-	var queue: Array = [goal]
+	var field: Dictionary = {goal: 0.0}
+	var queue: Array[Dictionary] = []
+	navigation_heap_push(queue, {"cell": goal, "cost": 0.0})
 	while not queue.is_empty():
-		var cell: Vector2i = queue.pop_front()
+		var current: Dictionary = navigation_heap_pop(queue)
+		var cell: Vector2i = current["cell"]
+		var cost: float = current["cost"]
+		if cost > float(field.get(cell, NAV_INFINITY)) + NAV_COST_EPSILON:
+			continue
 		for previous in nav_incoming.get(cell, []):
-			if not field.has(previous):
-				field[previous] = field[cell] + 1
-				queue.append(previous)
+			var next_cost: float = cost + navigation_move_cost(previous, cell)
+			if next_cost + NAV_COST_EPSILON < float(field.get(previous, NAV_INFINITY)):
+				field[previous] = next_cost
+				navigation_heap_push(queue, {"cell": previous, "cost": next_cost})
 
 	if nav_fields.size() > 100:
 		nav_fields.clear()  # don't keep too many old fields
@@ -1080,26 +1154,80 @@ func get_distance_field(goal: Vector2i) -> Dictionary:
 	return field
 
 
-## The next cell to go to from "from" to get closer to "goal" (one move:
-## walk, fall or jump). Returns (-1, -1) if already there or no path exists.
+## The next cell on the lowest-cost path from "from" to "goal". Returns
+## (-1, -1) if already there or no path exists.
 func get_next_move(from: Vector2i, goal: Vector2i) -> Vector2i:
 	var field := get_distance_field(goal)
 	if from == goal or not field.has(from):
 		return Vector2i(-1, -1)
 
 	var best := Vector2i(-1, -1)
-	var best_distance: int = field[from]
+	var best_total_cost: float = NAV_INFINITY
+	var best_edge_cost: float = NAV_INFINITY
 	var best_gap := 999999
 	for move in nav_moves.get(from, []):
 		if not field.has(move):
 			continue
-		var distance: int = field[move]
+		var edge_cost: float = navigation_move_cost(from, move)
+		var total_cost: float = edge_cost + float(field[move])
 		var gap := absi(move.x - goal.x)  # tie-break: closer to the goal sideways
-		if distance < best_distance or (distance == best_distance and best.x != -1 and gap < best_gap):
-			best_distance = distance
+		var improves_path := total_cost + NAV_COST_EPSILON < best_total_cost
+		var same_path_cost := absf(total_cost - best_total_cost) <= NAV_COST_EPSILON
+		var improves_edge := edge_cost + NAV_COST_EPSILON < best_edge_cost
+		var same_edge_cost := absf(edge_cost - best_edge_cost) <= NAV_COST_EPSILON
+		if improves_path or (same_path_cost and (improves_edge or (same_edge_cost and gap < best_gap))):
+			best_total_cost = total_cost
+			best_edge_cost = edge_cost
 			best_gap = gap
 			best = move
 	return best
+
+
+func navigation_move_cost(from: Vector2i, to: Vector2i) -> float:
+	var horizontal_tiles := absi(to.x - from.x)
+	if to.y == from.y and horizontal_tiles == 1:
+		return NAV_WALK_COST
+	if to.y > from.y and horizontal_tiles == 1 and fall_from(to.x, from.y) == to:
+		return NAV_FALL_BASE_COST + float(to.y - from.y) * NAV_FALL_TILE_COST
+	var horizontal_extra := maxf(float(horizontal_tiles - 1), 0.0)
+	var rise_tiles := maxf(float(from.y - to.y), 0.0)
+	var drop_tiles := maxf(float(to.y - from.y), 0.0)
+	return NAV_JUMP_BASE_COST + horizontal_extra * NAV_JUMP_TILE_COST + rise_tiles * NAV_JUMP_RISE_COST + drop_tiles * NAV_JUMP_DROP_COST
+
+
+func navigation_heap_push(heap: Array[Dictionary], item: Dictionary) -> void:
+	heap.append(item)
+	var index: int = heap.size() - 1
+	while index > 0:
+		var parent_index: int = floori(float(index - 1) / 2.0)
+		if float(heap[parent_index]["cost"]) <= float(item["cost"]):
+			break
+		heap[index] = heap[parent_index]
+		index = parent_index
+	heap[index] = item
+
+
+func navigation_heap_pop(heap: Array[Dictionary]) -> Dictionary:
+	var first: Dictionary = heap[0]
+	var last: Dictionary = heap.pop_back()
+	if heap.is_empty():
+		return first
+	var index: int = 0
+	var size: int = heap.size()
+	while true:
+		var left_index: int = index * 2 + 1
+		if left_index >= size:
+			break
+		var right_index: int = left_index + 1
+		var child_index: int = left_index
+		if right_index < size and float(heap[right_index]["cost"]) < float(heap[left_index]["cost"]):
+			child_index = right_index
+		if float(heap[child_index]["cost"]) >= float(last["cost"]):
+			break
+		heap[index] = heap[child_index]
+		index = child_index
+	heap[index] = last
+	return first
 
 
 # ---------------------------------------------------------------------------

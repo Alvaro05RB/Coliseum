@@ -196,8 +196,10 @@ func move_towards_player() -> void:
 	var my_cell := coliseum.get_standing_cell(global_position)
 	var next := coliseum.get_next_move(my_cell, player_cell)
 	if next.x == -1:
-		# Same cell as the player, or no path: just get closer
-		walk_towards(player.global_position.x)
+		if my_cell == player_cell:
+			walk_towards(player.global_position.x)
+		else:
+			face_player()
 		return
 	follow_move(my_cell, next)
 
