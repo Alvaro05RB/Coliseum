@@ -135,7 +135,7 @@ static func hp_scale() -> float:
 
 
 static func boss_hp_scale() -> float:
-	return 0.72 if difficulty == "normal" else 1.0
+	return 0.72 if difficulty == "normal" else 0.8
 
 
 static func enemy_damage_scale() -> float:
