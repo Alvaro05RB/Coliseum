@@ -16,9 +16,11 @@ var difficulty_selector: OptionButton = null
 var settings_layer: CanvasLayer = null
 var settings_box: VBoxContainer = null
 var settings_player_selector: OptionButton = null
+var settings_scheme_selector: OptionButton = null
 var settings_status: Label = null
 var tutorial_dialog: AcceptDialog = null
 var rebinding_action: String = ""
+var rebinding_scheme: String = "keyboard"
 var rebinding_player: int = 1
 var device_buttons: Dictionary = {}  # player id -> KEYBOARD / GAMEPAD button
 var wanted_devices: Dictionary = {}
@@ -396,20 +398,27 @@ func show_controls_menu() -> void:
 	settings_box.add_theme_constant_override("separation", 8)
 	centre.add_child(settings_box)
 	var title := Label.new()
-	title.text = "KEYBOARD CONTROLS"
+	title.text = "PLAYER CONTROL MAPPING"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 30)
 	settings_box.add_child(title)
 	settings_player_selector = OptionButton.new()
-	for id in range(1, wanted_count + 1):
-		settings_player_selector.add_item("PLAYER %d" % id)
+	for id in range(1, 5):
+		settings_player_selector.add_item("PLAYER %d PROFILE" % id)
 	settings_player_selector.item_selected.connect(func(index: int) -> void:
 		rebinding_player = index + 1
 		refresh_controls_menu())
 	settings_box.add_child(settings_player_selector)
+	settings_scheme_selector = OptionButton.new()
+	settings_scheme_selector.add_item("KEYBOARD")
+	settings_scheme_selector.add_item("GAMEPAD")
+	settings_scheme_selector.item_selected.connect(func(index: int) -> void:
+		rebinding_scheme = "gamepad" if index == 1 else "keyboard"
+		refresh_controls_menu())
+	settings_box.add_child(settings_scheme_selector)
 	settings_status = Label.new()
 	settings_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	settings_status.text = "Select a key to rebind. Gamepads use A/B/X/Y."
+	settings_status.text = "Each player has a saved profile. Left stick stays analog."
 	settings_box.add_child(settings_status)
 	add_child(settings_layer)
 	refresh_controls_menu()
@@ -425,15 +434,16 @@ func refresh_controls_menu() -> void:
 		"move_left": "MOVE LEFT", "move_right": "MOVE RIGHT", "jump": "JUMP",
 		"attack": "ATTACK", "dash": "DASH", "rewind": "REWIND",
 	}
-	for action in Players.PLAYER_ACTIONS:
+	var actions: Array = Players.PLAYER_ACTIONS if rebinding_scheme == "keyboard" else Players.PAD_ACTIONS
+	for action in actions:
 		var row := HBoxContainer.new()
 		var label := Label.new()
 		label.text = labels[action]
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(label)
 		var button := Button.new()
-		button.text = OS.get_keycode_string(int(Players.key_bindings[rebinding_player][action]))
-		button.pressed.connect(begin_rebind.bind(action))
+		button.text = OS.get_keycode_string(int(Players.key_bindings[rebinding_player][action])) if rebinding_scheme == "keyboard" else Players.pad_button_name(int(Players.pad_bindings[rebinding_player][action]))
+		button.pressed.connect(begin_rebind.bind(action, rebinding_scheme))
 		row.add_child(button)
 		settings_box.add_child(row)
 	var back := Button.new()
@@ -442,9 +452,10 @@ func refresh_controls_menu() -> void:
 	settings_box.add_child(back)
 
 
-func begin_rebind(action: String) -> void:
+func begin_rebind(action: String, scheme: String) -> void:
 	rebinding_action = action
-	settings_status.text = "Press a new key for %s (Esc cancels)." % action.replace("_", " ").to_upper()
+	rebinding_scheme = scheme
+	settings_status.text = "Press a new %s input for %s (Esc cancels)." % [rebinding_scheme, action.replace("_", " ").to_upper()]
 
 
 func close_controls_menu() -> void:
@@ -453,6 +464,7 @@ func close_controls_menu() -> void:
 	settings_layer = null
 	settings_box = null
 	settings_player_selector = null
+	settings_scheme_selector = null
 	settings_status = null
 	rebinding_action = ""
 
@@ -462,7 +474,7 @@ func show_tutorial() -> void:
 		return
 	tutorial_dialog = AcceptDialog.new()
 	tutorial_dialog.title = "HOW TO PLAY"
-	tutorial_dialog.dialog_text = "MOVE and JUMP between platforms. ATTACK with sword or ranged form. DASH avoids attacks; REWIND returns you to a recent position and restores lost health.\n\nIn Melee form, swing near a parryable projectile to send it back. Watch enemy wind-ups, then punish their recovery. Collect power-ups and cooperate to control the arena.\n\nChange keyboard bindings in CHANGE CONTROLS. Gamepads use left stick + A jump, X attack, B dash, Y rewind."
+	tutorial_dialog.dialog_text = "MOVE and JUMP between platforms. ATTACK with sword or ranged form. DASH avoids attacks; REWIND returns you to a recent position and restores lost health.\n\nIn Melee form, swing near a parryable projectile to send it back. Watch enemy wind-ups, then punish their recovery. Enemies vary their target, pace and jumps. Arena traps warn before activating and can hurt everyone. Collect power-ups; the purple time snare slows nearby enemies briefly.\n\nChange keyboard and gamepad bindings in CHANGE CONTROLS. Each player has a saved gamepad profile; the left stick remains available for analog movement."
 	tutorial_dialog.process_mode = Node.PROCESS_MODE_ALWAYS
 	tutorial_dialog.confirmed.connect(close_tutorial)
 	add_child(tutorial_dialog)
@@ -484,28 +496,41 @@ func _input(event: InputEvent) -> void:
 	if tutorial_dialog != null and tutorial_dialog.visible:
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			close_tutorial()
+			get_viewport().set_input_as_handled()
 		elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B]:
 			close_tutorial()
 			get_viewport().set_input_as_handled()
 		return
 	if settings_layer != null:
 		if rebinding_action != "":
-			if event is InputEventKey and event.pressed and not event.echo:
-				if event.keycode == KEY_ESCAPE:
-					rebinding_action = ""
-					settings_status.text = "Rebinding cancelled."
-				else:
-					var physical_key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-					if Players.rebind_key(rebinding_player, rebinding_action, physical_key):
-						settings_status.text = "Binding saved."
-					else:
-						settings_status.text = "That key is already assigned."
-						rebinding_action = ""
-						refresh_controls_menu()
-					get_viewport().set_input_as_handled()
-					return
+			if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+				rebinding_action = ""
+				settings_status.text = "Rebinding cancelled."
 				refresh_controls_menu()
 				get_viewport().set_input_as_handled()
+				return
+			if rebinding_scheme == "keyboard" and event is InputEventKey and event.pressed and not event.echo:
+				var physical_key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+				if Players.rebind_key(rebinding_player, rebinding_action, physical_key):
+					settings_status.text = "Binding saved."
+					rebinding_action = ""
+					refresh_controls_menu()
+				else:
+					settings_status.text = "That key is already assigned."
+					rebinding_action = ""
+					refresh_controls_menu()
+				get_viewport().set_input_as_handled()
+				return
+			elif rebinding_scheme == "gamepad" and event is InputEventJoypadButton and event.pressed:
+				if Players.rebind_pad_button(rebinding_player, rebinding_action, event.button_index):
+					settings_status.text = "Controller mapping saved."
+				else:
+					settings_status.text = "That button is already assigned."
+				rebinding_action = ""
+				refresh_controls_menu()
+				get_viewport().set_input_as_handled()
+				return
+			else:
 				return
 		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 			close_controls_menu()

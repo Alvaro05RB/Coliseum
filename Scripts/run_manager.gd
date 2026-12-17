@@ -608,7 +608,7 @@ func pick_power_up_kind() -> String:
 		power_ups_since_first_aid = 0
 		return "first_aid"
 	power_ups_since_first_aid += 1
-	return ["shield", "piercing", "blood_hunt", "explosive"].pick_random()
+	return ["shield", "piercing", "blood_hunt", "explosive", "slow_motion"].pick_random()
 
 
 ## Enemies get scaled HP in co-op and more every endless cycle.

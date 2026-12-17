@@ -88,6 +88,10 @@ const NAV_INFINITY: float = 1.0e20
 ## Never more than this many power-ups on the map at the same time.
 @export var max_power_ups: int = 3
 
+@export_group("Traps")
+@export var trap_scene: PackedScene = preload("res://Scenes/arena_trap.tscn")
+@export var trap_count: int = 2
+
 @export_group("Testing")
 @export var max_attempts: int = 10
 @export var show_debug: bool = false  # F3 toggles it (debug builds only)
@@ -102,6 +106,7 @@ const NAV_INFINITY: float = 1.0e20
 @onready var ground: TileMapLayer = $Ground
 @onready var spawners: Node2D = $Spawners
 @onready var power_ups: Node2D = $PowerUps
+@onready var traps: Node2D = $Traps
 
 var rng := RandomNumberGenerator.new()
 var theme_source: int = 0  # TileSet source used to paint (the chosen theme)
@@ -199,6 +204,7 @@ func generate(new_seed: int, verbose: bool = true) -> bool:
 	choose_spawner_cells()
 	paint_tiles()
 	create_spawners()
+	create_traps()
 	relocate_time_left = relocate_interval
 	clear_power_ups()
 	place_player()
@@ -235,8 +241,8 @@ func validate_settings() -> bool:
 		problems.append("spawner_min_distance_to_player must be non-negative")
 	if relocate_interval <= 0.0 or power_up_interval <= 0.0:
 		problems.append("relocate_interval and power_up_interval must be greater than zero")
-	if spawners_to_move < 0 or max_power_ups < 0:
-		problems.append("spawners_to_move and max_power_ups must be non-negative")
+	if spawners_to_move < 0 or max_power_ups < 0 or trap_count < 0:
+		problems.append("spawners_to_move, max_power_ups and trap_count must be non-negative")
 	if player_feet_offset < 0.0:
 		problems.append("player_feet_offset must be non-negative")
 	if max_attempts < 1:
@@ -677,6 +683,36 @@ func create_spawners() -> void:
 		add_spawner(air_spawner_scene, cell, false)
 
 
+func create_traps() -> void:
+	for old in traps.get_children():
+		old.queue_free()
+	if trap_scene == null or trap_count <= 0:
+		return
+	var used: Array[Vector2i] = []
+	var spawn := get_spawn_cell()
+	for _index in trap_count:
+		var candidates: Array = []
+		for cell in reachable:
+			if ground_spawner_cells.has(cell) or air_spawner_cells.has(cell):
+				continue
+			if absi(cell.x - spawn.x) < 5 or not is_far_from_spawners(cell):
+				continue
+			var too_close := false
+			for other in used:
+				if absi(cell.x - other.x) < 5 and absi(cell.y - other.y) < 3:
+					too_close = true
+					break
+			if not too_close:
+				candidates.append(cell)
+		if candidates.is_empty():
+			return
+		var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+		used.append(cell)
+		var trap := trap_scene.instantiate() as Node2D
+		traps.add_child(trap)
+		trap.global_position = cell_to_world(cell) - Vector2(0, 10)
+
+
 func add_spawner(scene: PackedScene, cell: Vector2i, on_floor: bool) -> Node2D:
 	if scene == null:
 		return null
@@ -737,7 +773,7 @@ func spawn_power_up() -> void:
 		return
 
 	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
-	var kinds := ["shield", "first_aid", "piercing", "blood_hunt", "explosive"]
+	var kinds := ["shield", "first_aid", "piercing", "blood_hunt", "explosive", "slow_motion"]
 	var power_up := power_up_scene.instantiate() as Node2D
 	if run != null:
 		power_up.set("kind", run.call("pick_power_up_kind"))  # depends on the phase
@@ -1156,7 +1192,7 @@ func get_distance_field(goal: Vector2i) -> Dictionary:
 
 ## The next cell on the lowest-cost path from "from" to "goal". Returns
 ## (-1, -1) if already there or no path exists.
-func get_next_move(from: Vector2i, goal: Vector2i) -> Vector2i:
+func get_next_move(from: Vector2i, goal: Vector2i, prefer_jump: bool = false) -> Vector2i:
 	var field := get_distance_field(goal)
 	if from == goal or not field.has(from):
 		return Vector2i(-1, -1)
@@ -1180,7 +1216,28 @@ func get_next_move(from: Vector2i, goal: Vector2i) -> Vector2i:
 			best_edge_cost = edge_cost
 			best_gap = gap
 			best = move
+	if prefer_jump:
+		var jump_choice := Vector2i(-1, -1)
+		var jump_rise := -1
+		for move in nav_moves.get(from, []):
+			if not field.has(move) or not is_navigation_jump(from, move):
+				continue
+			var total_cost := navigation_move_cost(from, move) + float(field[move])
+			if total_cost > best_total_cost + 0.75 or float(field[move]) >= float(field[from]):
+				continue
+			var rise := from.y - move.y
+			if rise > jump_rise or (rise == jump_rise and total_cost < best_total_cost + 0.01):
+				jump_choice = move
+				jump_rise = rise
+		if jump_choice.x != -1:
+			return jump_choice
 	return best
+
+
+func is_navigation_jump(from: Vector2i, to: Vector2i) -> bool:
+	var horizontal_tiles := absi(to.x - from.x)
+	return not (to.y == from.y and horizontal_tiles == 1) \
+		and not (to.y > from.y and horizontal_tiles == 1 and fall_from(to.x, from.y) == to)
 
 
 func navigation_move_cost(from: Vector2i, to: Vector2i) -> float:

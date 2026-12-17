@@ -17,3 +17,5 @@ tile_set = ExtResource("2_tiles")
 [node name="Spawners" type="Node2D" parent="."]
 
 [node name="PowerUps" type="Node2D" parent="."]
+
+[node name="Traps" type="Node2D" parent="."]

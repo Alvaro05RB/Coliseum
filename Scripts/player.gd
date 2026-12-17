@@ -274,7 +274,6 @@ func _physics_process(delta: float) -> void:
 # Animation
 # ---------------------------------------------------------------------------
 
-const PAD_BUTTONS := {"jump": JOY_BUTTON_A, "dash": JOY_BUTTON_B, "attack": JOY_BUTTON_X, "rewind": JOY_BUTTON_Y}
 var pad_now: Dictionary = {}
 var pad_before: Dictionary = {}
 
@@ -284,8 +283,8 @@ var pad_before: Dictionary = {}
 func update_pad() -> void:
 	pad_before = pad_now.duplicate()
 	var device := Players.pad_for(player_id)
-	for key in PAD_BUTTONS:
-		pad_now[key] = device >= 0 and Input.is_joy_button_pressed(device, PAD_BUTTONS[key])
+	for action in Players.PAD_ACTIONS:
+		pad_now[action] = device >= 0 and Input.is_joy_button_pressed(device, int(Players.pad_bindings[player_id][action]))
 
 
 func just_pressed(action: String) -> bool:
@@ -310,9 +309,9 @@ func move_axis() -> float:
 	value = Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
 	if absf(value) > 0.3:
 		return signf(value)
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT):
+	if Input.is_joy_button_pressed(device, int(Players.pad_bindings[player_id]["move_left"])):
 		return -1.0
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT):
+	if Input.is_joy_button_pressed(device, int(Players.pad_bindings[player_id]["move_right"])):
 		return 1.0
 	return 0.0
 
@@ -894,6 +893,10 @@ func apply_power_up(kind: String) -> void:
 			blood_hunt_time_left = buff_duration
 		"explosive":
 			explosive_time_left = buff_duration
+		"slow_motion":
+			for enemy in get_tree().get_nodes_in_group("enemies"):
+				if enemy.has_method("apply_slow_motion"):
+					enemy.call("apply_slow_motion", 6.0)
 
 
 ## Called every frame: counts the buffs down and updates their looks.

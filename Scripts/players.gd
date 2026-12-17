@@ -8,11 +8,18 @@ const P1_ARROWS := {
 }
 
 const PLAYER_ACTIONS := ["move_left", "move_right", "jump", "attack", "dash", "rewind"]
+const PAD_ACTIONS := ["move_left", "move_right", "jump", "attack", "dash", "rewind"]
 const DEFAULT_KEY_BINDINGS := {
 	1: {"move_left": KEY_A, "move_right": KEY_D, "jump": KEY_W, "attack": KEY_J, "dash": KEY_SHIFT, "rewind": KEY_C},
 	2: {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "jump": KEY_UP, "attack": KEY_PERIOD, "dash": KEY_SLASH, "rewind": KEY_COMMA},
 	3: {"move_left": KEY_F, "move_right": KEY_H, "jump": KEY_T, "attack": KEY_G, "dash": KEY_R, "rewind": KEY_V},
 	4: {"move_left": KEY_N, "move_right": KEY_M, "jump": KEY_Y, "attack": KEY_U, "dash": KEY_O, "rewind": KEY_P},
+}
+const DEFAULT_PAD_BINDINGS := {
+	1: {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_B, "rewind": JOY_BUTTON_Y},
+	2: {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_B, "rewind": JOY_BUTTON_Y},
+	3: {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_B, "rewind": JOY_BUTTON_Y},
+	4: {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "dash": JOY_BUTTON_B, "rewind": JOY_BUTTON_Y},
 }
 
 const CONFIG_PATH := "user://players.cfg"
@@ -20,6 +27,7 @@ const CONFIG_PATH := "user://players.cfg"
 static var count: int = 2
 static var difficulty: String = "normal"
 static var key_bindings: Dictionary = DEFAULT_KEY_BINDINGS.duplicate(true)
+static var pad_bindings: Dictionary = DEFAULT_PAD_BINDINGS.duplicate(true)
 static var names: Dictionary = {1: "P1", 2: "P2", 3: "P3", 4: "P4"}
 ## "keyboard" or "gamepad" for each player (chosen in the start menu).
 ## Gamepads go to gamepad players in order of player id. Playing alone, P1
@@ -49,6 +57,7 @@ static func load_config() -> void:
 		devices[id] = device if device in ["keyboard", "gamepad"] else "keyboard"
 		for action in PLAYER_ACTIONS:
 			key_bindings[id][action] = int(file.get_value("keys", "%d_%s" % [id, action], DEFAULT_KEY_BINDINGS[id][action]))
+			pad_bindings[id][action] = int(file.get_value("pad", "%d_%s" % [id, action], DEFAULT_PAD_BINDINGS[id][action]))
 
 
 static func save_config() -> void:
@@ -60,6 +69,7 @@ static func save_config() -> void:
 		file.set_value("devices", str(id), devices[id])
 		for action in PLAYER_ACTIONS:
 			file.set_value("keys", "%d_%s" % [id, action], key_bindings[id][action])
+			file.set_value("pad", "%d_%s" % [id, action], pad_bindings[id][action])
 	file.save(CONFIG_PATH)
 
 
@@ -120,6 +130,27 @@ static func rebind_key(player_id: int, action: String, key: Key) -> bool:
 	setup_inputs()
 	save_config()
 	return true
+
+
+static func rebind_pad_button(player_id: int, action: String, button: int) -> bool:
+	if player_id < 1 or player_id > 4 or action not in PAD_ACTIONS or button < 0 or button > 31:
+		return false
+	for other_action in PAD_ACTIONS:
+		if other_action != action and int(pad_bindings[player_id][other_action]) == button:
+			return false
+	pad_bindings[player_id][action] = button
+	save_config()
+	return true
+
+
+static func pad_button_name(button: int) -> String:
+	var names := {
+		JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+		JOY_BUTTON_BACK: "BACK", JOY_BUTTON_GUIDE: "GUIDE", JOY_BUTTON_START: "START",
+		JOY_BUTTON_DPAD_UP: "DPAD UP", JOY_BUTTON_DPAD_DOWN: "DPAD DOWN",
+		JOY_BUTTON_DPAD_LEFT: "DPAD LEFT", JOY_BUTTON_DPAD_RIGHT: "DPAD RIGHT",
+	}
+	return str(names.get(button, "BUTTON %d" % button))
 
 
 static func set_p1_arrows(enabled: bool) -> void:
@@ -239,3 +270,14 @@ static func nearest(tree: SceneTree, from: Vector2) -> Node2D:
 	if best == null:
 		best = tree.get_first_node_in_group("player") as Node2D
 	return best
+
+
+static func farthest(tree: SceneTree, from: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_distance := -1.0
+	for p in alive(tree):
+		var distance := from.distance_squared_to(p.global_position)
+		if distance > best_distance:
+			best_distance = distance
+			best = p
+	return best if best != null else nearest(tree, from)

@@ -67,6 +67,10 @@ var body_layer: int = 0
 
 var player: Player = null
 var coliseum: Coliseum = null
+var movement_style: int = 0
+var split_focus: bool = false
+var slow_time_left: float = 0.0
+var movement_scale: float = 1.0
 ## Set by the spawner that created him (stays null if placed by hand).
 var spawner: Node = null
 
@@ -85,6 +89,9 @@ var last_swing_seen: int = 0    # player's attack_count he already reacted to
 
 func _ready() -> void:
 	add_to_group("enemies")  # so enemies can keep their distance from each other
+	movement_style = randi_range(0, 2)
+	split_focus = randf() < 0.25
+	movement_scale = [0.88, 1.0, 1.12][movement_style]
 	body_layer = collision_layer
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.frame_changed.connect(_on_frame_changed)
@@ -101,19 +108,24 @@ func reset_enemy() -> void:
 	cooldown_left = 0.0
 	flinch_count = 0
 	flinch_reset_left = 0.0
+	slow_time_left = 0.0
 	velocity = Vector2.ZERO
 	collision_layer = body_layer
 	sprite.modulate = Color.WHITE
+	sprite.speed_scale = 1.0
 	hp_bar.visible = true
 	update_hp_bar()
 	sprite.play("idle")
 
 
 func _physics_process(delta: float) -> void:
+	slow_time_left = maxf(slow_time_left - delta, 0.0)
+	var slow_scale := 0.58 if slow_time_left > 0.0 else 1.0
+	sprite.speed_scale = slow_scale
 	if not is_on_floor():
-		velocity += get_gravity() * delta
-	cooldown_left -= delta
-	flinch_reset_left -= delta
+		velocity += get_gravity() * delta * slow_scale
+	cooldown_left -= delta * slow_scale
+	flinch_reset_left -= delta * slow_scale
 	if flinch_reset_left <= 0:
 		flinch_count = 0
 
@@ -165,7 +177,7 @@ func get_attack_velocity_x() -> float:
 
 ## Finds the player and the coliseum. Returns false if there is no living player.
 func find_player() -> bool:
-	player = Players.nearest(get_tree(), global_position) as Player
+	player = (Players.farthest(get_tree(), global_position) if split_focus else Players.nearest(get_tree(), global_position)) as Player
 	if coliseum == null:
 		coliseum = get_tree().get_first_node_in_group("coliseum") as Coliseum
 	return player != null and not player.is_dead
@@ -194,7 +206,7 @@ func move_towards_player() -> void:
 
 	# Ask the coliseum for the next step of the shortest path to the player
 	var my_cell := coliseum.get_standing_cell(global_position)
-	var next := coliseum.get_next_move(my_cell, player_cell)
+	var next := coliseum.get_next_move(my_cell, player_cell, movement_style == 1)
 	if next.x == -1:
 		if my_cell == player_cell:
 			walk_towards(player.global_position.x)
@@ -289,7 +301,11 @@ func walk(dir: int) -> void:
 	set_facing(dir)
 	if is_blocked_by_ally(dir):
 		return  # wait in line behind him
-	velocity.x = dir * speed
+	velocity.x = dir * speed * movement_scale * (0.58 if slow_time_left > 0.0 else 1.0)
+
+
+func apply_slow_motion(duration: float) -> void:
+	slow_time_left = maxf(slow_time_left, duration)
 
 
 # ---------------------------------------------------------------------------
@@ -398,7 +414,8 @@ func jump(target_x: float, rise: float) -> void:
 func steer_in_air() -> void:
 	if has_air_target:
 		var dx := air_target_x - global_position.x
-		velocity.x = clampf(dx * 10.0, -air_speed, air_speed)
+		var slow_scale := 0.58 if slow_time_left > 0.0 else 1.0
+		velocity.x = clampf(dx * 10.0, -air_speed * slow_scale, air_speed * slow_scale)
 
 
 ## Turns the enemy. Enemies with hitboxes or muzzles also move them here.
