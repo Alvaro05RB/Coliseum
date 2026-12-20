@@ -32,7 +32,7 @@ extends EnemyOrbitalSentinel
 ## It shoots when the player is closer than this (pixels).
 @export var attack_range: float = 520.0
 ## Seconds between shots (it attacks slowly but hits hard).
-@export var attack_cooldown: float = 3.0
+@export var attack_cooldown: float = 2.7
 
 @onready var hp_bar: ProgressBar = $HPBar
 
@@ -154,14 +154,18 @@ func try_to_attack() -> void:
 ## The animation script emits this on the frame the cannon fires.
 func _on_attack_fired(muzzle_position: Vector2, _facing_direction: int) -> void:
 	Audio.play("plasma_shot")
-	var bolt := projectile_scene.instantiate() as Node2D
-	get_tree().current_scene.add_child(bolt)
-	bolt.global_position = muzzle_position
-
 	var direction := Vector2(facing_direction, 0)
 	if player != null:
 		direction = (player.global_position - muzzle_position).normalized()
-	bolt.call("launch", direction, projectile_speed, projectile_damage)
+	# IMPOSSIBLE: Triple bolt, a 3-bolt spread
+	var angles: Array = [0.0]
+	if Difficulty.is_impossible():
+		angles = [0.0, deg_to_rad(-15.0), deg_to_rad(15.0)]
+	for angle in angles:
+		var bolt := projectile_scene.instantiate() as Node2D
+		get_tree().current_scene.add_child(bolt)
+		bolt.global_position = muzzle_position
+		bolt.call("launch", direction.rotated(angle), projectile_speed, projectile_damage)
 
 
 func _on_attack_finished() -> void:

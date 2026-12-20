@@ -11,6 +11,9 @@ extends Node2D
 @export var damage: int = 100
 @export var height: float = 56.0
 @export var half_width: float = 20.0
+## Outer and inner flame colours (OMEGA-X's Impossible shockwave is pink).
+@export var outer_color: Color = Color(1.0, 0.35, 0.05, 0.85)
+@export var inner_color: Color = Color(1.0, 0.9, 0.4, 0.9)
 
 var direction: int = 1
 var travelled: float = 0.0
@@ -61,5 +64,5 @@ func _draw() -> void:
 	var fade := clampf(1.0 - travelled / max_distance, 0.0, 1.0)
 	var h := height * (0.5 + 0.5 * fade) * (1.0 + 0.1 * sin(time * 30.0))
 	var w := half_width
-	draw_colored_polygon(PackedVector2Array([Vector2(-w, 0), Vector2(-w * 0.4, -h * 0.7), Vector2(0, -h), Vector2(w * 0.5, -h * 0.6), Vector2(w, 0)]), Color(1.0, 0.35, 0.05, 0.85))
-	draw_colored_polygon(PackedVector2Array([Vector2(-w * 0.5, 0), Vector2(0, -h * 0.6), Vector2(w * 0.5, 0)]), Color(1.0, 0.9, 0.4, 0.9))
+	draw_colored_polygon(PackedVector2Array([Vector2(-w, 0), Vector2(-w * 0.4, -h * 0.7), Vector2(0, -h), Vector2(w * 0.5, -h * 0.6), Vector2(w, 0)]), outer_color)
+	draw_colored_polygon(PackedVector2Array([Vector2(-w * 0.5, 0), Vector2(0, -h * 0.6), Vector2(w * 0.5, 0)]), inner_color)

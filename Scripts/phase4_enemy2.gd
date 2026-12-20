@@ -236,6 +236,8 @@ func _process_aim_lock(delta: float) -> void:
 	if state_timer <= 0.0:
 		_hide_lasers()
 		_fire_sniper()
+		if Difficulty.is_impossible():
+			_fire_burst_follow_up()
 		alert_active = false
 		state = State.FIRE_RECOIL
 		state_timer = fire_anim_hold
@@ -433,3 +435,10 @@ func _draw_placeholder() -> void:
 	placeholder.draw_rect(Rect2(Vector2(2, -84), Vector2(12, 5)), visor)
 	placeholder.draw_rect(Rect2(Vector2(4, -60), Vector2(40, 7)), COL_DARK)
 	placeholder.draw_rect(Rect2(Vector2(18, -58), Vector2(26, 3)), COL_NEON)
+
+
+## IMPOSSIBLE: Burst. A second shot 0.25 s later along the same locked line.
+func _fire_burst_follow_up() -> void:
+	await get_tree().create_timer(0.25, false).timeout
+	if is_inside_tree() and visible and not is_dead:
+		_fire_sniper()

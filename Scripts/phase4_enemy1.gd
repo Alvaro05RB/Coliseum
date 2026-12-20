@@ -241,6 +241,8 @@ func _process_pulse(delta: float) -> void:
 		alert_active = false
 		Audio.play("boss_slam")
 		trigger_impact_juice(global_position + Vector2(facing * 42.0, -16.0), 4.5, 0.12, 10, COL_ALERT, Vector2(1.18, 0.82))
+		if Difficulty.is_impossible():  # IMPOSSIBLE: Omni pulse, the back side too
+			trigger_impact_juice(global_position + Vector2(-facing * 42.0, -16.0), 4.5, 0.12, 10, COL_ALERT, Vector2(1.18, 0.82))
 	if pulse_elapsed >= pulse_charge_time and pulse_elapsed <= pulse_charge_time + pulse_expand_time:
 		var prog := clampf((pulse_elapsed - pulse_charge_time) / maxf(pulse_expand_time, 0.01), 0.0, 1.0)
 		var reach := 170.0 * prog
@@ -253,6 +255,18 @@ func _process_pulse(delta: float) -> void:
 				if rel_x <= reach + 24.0 and Coliseum.reaches(self, global_position + Vector2(0, -46.0), body):
 					pulse_hit_ids.append(bid)
 					body.call("take_damage", pulse_damage)
+		# IMPOSSIBLE: Omni pulse, it also hits behind it (the hitbox is in front)
+		if Difficulty.is_impossible():
+			for target: Node2D in Players.alive(get_tree()):
+				var tid := target.get_instance_id()
+				if pulse_hit_ids.has(tid):
+					continue
+				var behind := (global_position.x - target.global_position.x) * float(facing)
+				var dy := absf(target.call("get_feet_position").y - global_position.y)
+				if behind >= 0.0 and behind <= reach + 24.0 and dy <= 90.0 \
+						and Coliseum.reaches(self, global_position + Vector2(0, -46.0), target):
+					pulse_hit_ids.append(tid)
+					target.call("take_damage", pulse_damage)
 	elif pulse_elapsed > pulse_charge_time + pulse_expand_time:
 		state = State.RECOVER
 		state_timer = recover_time

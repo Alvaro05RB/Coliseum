@@ -208,6 +208,20 @@ func explode(harmful: bool) -> void:
 			if global_position.distance_to(target.global_position) <= explosion_radius \
 					and Coliseum.reaches(self, global_position, target):
 				target.call("take_damage", explosion_damage)
+		if Difficulty.is_impossible():
+			throw_shrapnel()
+
+
+## IMPOSSIBLE: Shrapnel. A real explosion also throws 4 bolts in an X.
+const SHRAPNEL_SCENE := preload("res://Scenes/plasma_bolt.tscn")
+
+func throw_shrapnel() -> void:
+	for i in 4:
+		var bolt := SHRAPNEL_SCENE.instantiate() as Node2D
+		bolt.modulate = Color(1.4, 1.1, 0.3)
+		get_tree().current_scene.add_child(bolt)
+		bolt.global_position = global_position
+		bolt.call("launch", Vector2.from_angle(PI / 4.0 + i * PI / 2.0), 340.0, 60)
 
 
 func take_damage(amount: int) -> void:

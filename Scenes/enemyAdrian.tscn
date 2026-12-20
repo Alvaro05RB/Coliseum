@@ -300,9 +300,9 @@ animations = [{
 [node name="EnemyAdrian" type="CharacterBody2D"]
 collision_layer = 4
 script = ExtResource("2_x1075")
-speed = 150.0
+speed = 165.0
 dodge_chance = 0.5
-attack_cooldown = 0.6
+attack_cooldown = 0.55
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 texture_filter = 1

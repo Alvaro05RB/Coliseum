@@ -312,6 +312,8 @@ func _process_windup(delta: float) -> void:
 	state_timer -= delta
 	if state_timer <= 0.0:
 		_fire_helix_pair()
+		if Difficulty.is_impossible():
+			_fire_second_helix()
 		state = State.SHOOT
 		state_timer = 0.20
 		_set_state_label("SHOOT")
@@ -472,3 +474,10 @@ func _draw_placeholder() -> void:
 	var core_col := COL_ALERT if state == State.WINDUP else COL_NEON
 	placeholder.draw_circle(Vector2(6, 0), 7.5, core_col)
 	placeholder.draw_circle(Vector2(6, 0), 3.5, COL_CORE)
+
+
+## IMPOSSIBLE: Double helix. A second pair 0.25 s after the first.
+func _fire_second_helix() -> void:
+	await get_tree().create_timer(0.25, false).timeout
+	if is_inside_tree() and visible and not is_dead:
+		_fire_helix_pair()

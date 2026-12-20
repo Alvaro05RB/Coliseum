@@ -626,6 +626,7 @@ func take_damage(amount: int) -> void:
 	if shield_hits > 0:
 		block_with_shield()
 		return
+	amount = maxi(1, roundi(amount * Difficulty.damage_taken()))
 	hp = maxi(hp - amount, 0)
 	update_hp_bar()
 

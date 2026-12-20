@@ -87,12 +87,16 @@ func on_attack_frame(frame: int) -> void:
 
 func throw_cards() -> void:
 	Audio.play("card_throw")
-	var card := projectile_scene.instantiate() as Node2D
-	get_tree().current_scene.add_child(card)
-	card.global_position = muzzle.global_position
-
 	# Aim at the player's body (or straight ahead if he's gone)
 	var direction := Vector2(facing, 0)
 	if player != null:
 		direction = (player.global_position - muzzle.global_position).normalized()
-	card.call("launch", direction, projectile_speed, projectile_damage)
+	# IMPOSSIBLE: Full house, a fan of 3 cards
+	var angles: Array = [0.0]
+	if Difficulty.is_impossible():
+		angles = [0.0, deg_to_rad(-18.0), deg_to_rad(18.0)]
+	for angle in angles:
+		var card := projectile_scene.instantiate() as Node2D
+		get_tree().current_scene.add_child(card)
+		card.global_position = muzzle.global_position
+		card.call("launch", direction.rotated(angle), projectile_speed, projectile_damage)

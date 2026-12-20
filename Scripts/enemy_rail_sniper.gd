@@ -61,6 +61,7 @@ func _ready() -> void:
 
 func reset_enemy() -> void:
 	shot_state = ""
+	double_tap_pending = false
 	if aim_line != null:
 		aim_line.visible = false
 	super()
@@ -147,10 +148,6 @@ func update_aim_line() -> void:
 
 
 func fire() -> void:
-	shot_state = "fire"
-	aim_line.visible = false
-	sprite.play("attack")
-	sprite.frame = 0
 	Audio.play("plasma_shot")
 	var slug := Area2D.new()
 	slug.set_script(SLUG_SCRIPT)
@@ -158,9 +155,32 @@ func fire() -> void:
 	slug.global_position = muzzle.global_position
 	slug.call("launch", aim_dir, slug_damage)
 
+	# IMPOSSIBLE: Double tap. A quick second charge, re-aimed, with its own line.
+	if Difficulty.is_impossible() and not double_tap_pending and player != null:
+		double_tap_pending = true
+		shot_state = "charge"
+		charge_left = DOUBLE_TAP_CHARGE
+		face_player()
+		aim_dir = (player.global_position - muzzle.global_position).normalized()
+		sprite.play("charge")
+		sprite.frame = 0
+		Audio.play("boss_beam_warn")
+		update_aim_line()
+		return
+	double_tap_pending = false
+	shot_state = "fire"
+	aim_line.visible = false
+	sprite.play("attack")
+	sprite.frame = 0
+
+
+const DOUBLE_TAP_CHARGE := 0.35
+var double_tap_pending: bool = false
+
 
 func cancel_shot() -> void:
 	shot_state = ""
+	double_tap_pending = false
 	aim_line.visible = false
 
 

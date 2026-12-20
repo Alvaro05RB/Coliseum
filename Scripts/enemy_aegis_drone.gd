@@ -39,7 +39,7 @@ const BEAM_COLOR := Color(0.35, 1.0, 0.55)
 ## Seconds of beam before the shield appears.
 @export var cast_time: float = 0.7
 ## Seconds between two shields.
-@export var shield_cooldown: float = 3.5
+@export var shield_cooldown: float = 3.2
 ## It only shields allies closer than this (pixels).
 @export var ally_range: float = 700.0
 
@@ -47,7 +47,7 @@ const BEAM_COLOR := Color(0.35, 1.0, 0.55)
 @export var orb_scene: PackedScene = preload("res://Scenes/plasma_bolt.tscn")
 @export var orb_damage: int = 80
 @export var orb_speed: float = 250.0
-@export var orb_cooldown: float = 3.0
+@export var orb_cooldown: float = 2.7
 @export var attack_range: float = 600.0
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D

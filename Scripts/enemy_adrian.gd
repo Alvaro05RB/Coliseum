@@ -49,3 +49,35 @@ func on_attack_frame(frame: int) -> void:
 		for body in attack_hitbox.get_overlapping_bodies():
 			if body.has_method("take_damage") and Coliseum.reaches(self, get_body_centre(), body):
 				body.call("take_damage", damage_per_hit)
+
+
+# ---------------------------------------------------------------------------
+# IMPOSSIBLE: Blood rage. Below half HP he glows red, walks 40% faster and
+# attacks twice as often.
+# ---------------------------------------------------------------------------
+
+const RAGE_COLOR := Color(1.0, 0.45, 0.45)
+var base_speed: float = -1.0
+var base_attack_cooldown: float = -1.0
+var enraged: bool = false
+
+
+func reset_enemy() -> void:
+	if base_speed < 0.0:
+		base_speed = speed
+		base_attack_cooldown = attack_cooldown
+	speed = base_speed
+	attack_cooldown = base_attack_cooldown
+	enraged = false
+	sprite.self_modulate = Color.WHITE
+	super()
+
+
+func take_damage(amount: int) -> void:
+	super(amount)
+	if Difficulty.is_impossible() and not enraged and not is_dead and hp * 2 <= max_hp:
+		enraged = true
+		speed = base_speed * 1.4
+		attack_cooldown = base_attack_cooldown * 0.5
+		sprite.self_modulate = RAGE_COLOR
+		Audio.play("enemy_hit")

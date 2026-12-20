@@ -61,6 +61,8 @@ func _ready() -> void:
 
 
 func reset_enemy() -> void:
+	echo_left = 0.0
+	echo_firing = false
 	aiming = false
 	locked = false
 	if warning_line != null:
@@ -99,6 +101,8 @@ func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
 	update_target_velocity(delta)
+	if echo_left > 0.0:
+		update_echo(delta)
 
 	if aiming or locked:
 		if not is_attacking:
@@ -241,6 +245,8 @@ func on_attack_frame(frame: int) -> void:
 
 func fire_beam() -> void:
 	locked = false
+	var is_echo := echo_firing
+	echo_firing = false
 	warning_line.visible = false
 	var points := get_beam_points()
 	Audio.play("boss_beam")
@@ -264,6 +270,13 @@ func fire_beam() -> void:
 	tween.tween_property(beam_core, "modulate:a", 0.0, beam_time)
 	tween.chain().tween_callback(hide_beam)
 
+	# IMPOSSIBLE: Echo laser, a second beam on a newly predicted line
+	if Difficulty.is_impossible() and not is_echo:
+		echo_left = ECHO_DELAY
+		aim_point = predict_target()
+		warning_line.visible = true
+		warning_line.width = 5.0
+
 
 func hide_beam() -> void:
 	beam_line.visible = false
@@ -284,3 +297,27 @@ func update_animation() -> void:
 	if aiming:
 		return
 	super()
+
+
+# ---------------------------------------------------------------------------
+# IMPOSSIBLE: Echo laser
+# ---------------------------------------------------------------------------
+
+const ECHO_DELAY := 0.4
+var echo_left: float = 0.0
+var echo_firing: bool = false
+
+
+## The echo's line is locked from the start and blinks until it fires.
+func update_echo(delta: float) -> void:
+	if is_hurt:
+		echo_left = 0.0
+		warning_line.visible = false
+		return
+	echo_left -= delta
+	warning_line.points = PackedVector2Array(get_beam_points())
+	var blink := int(Time.get_ticks_msec() / 70.0) % 2 == 0
+	warning_line.default_color = Color(1, 0.9, 0.9, 0.9) if blink else warning_color
+	if echo_left <= 0.0:
+		echo_firing = true
+		fire_beam()

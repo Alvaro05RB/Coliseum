@@ -309,8 +309,8 @@ bg_color = Color(0.85, 0.15, 0.1, 0.8)
 collision_layer = 4
 script = ExtResource("3_melee")
 max_hp = 120
-speed = 160.0
-attack_cooldown = 1.5
+speed = 175.0
+attack_cooldown = 1.35
 score_value = 150
 dodge_chance = 0.25
 

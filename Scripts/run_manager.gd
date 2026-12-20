@@ -156,6 +156,8 @@ func _ready() -> void:
 		if panel != null:
 			panel.visible = false
 			boss_panels.append(panel)
+	if not Players.loaded:
+		Players.load_config()  # the difficulty picks which records to load
 	load_high_scores()
 	start_phase(0, false)
 	update_labels()
@@ -248,8 +250,8 @@ func start_phase(index: int, with_intro: bool = true) -> void:
 	if is_endless() and endless_cycle > 0:
 		title = "ENDLESS  %d" % (endless_cycle + 1)
 	show_banner(title, PHASE_BANNER_COLOR)
-	print("%s: spawn speed %.2f -> %.2f, enemies in arena %d -> %d, enemy HP x%.2f" % [
-		title, get_spawn_speed_at(0.0), get_spawn_speed_at(1.0),
+	print("%s [%s]: spawn speed %.2f -> %.2f, enemies in arena %d -> %d, enemy HP x%.2f" % [
+		title, Difficulty.name_of(), get_spawn_speed_at(0.0), get_spawn_speed_at(1.0),
 		get_max_enemies_at(0.0), get_max_enemies_at(1.0), get_enemy_hp_multiplier()])
 
 
@@ -289,9 +291,9 @@ func start_boss_fight() -> void:
 	else:
 		picks.append(get_phase_boss(phase_index))
 
-	var hp_multiplier := 1.0
+	var hp_multiplier := Difficulty.boss_hp()
 	if is_endless():
-		hp_multiplier = 1.0 + endless_cycle * endless_boss_hp_growth
+		hp_multiplier *= 1.0 + endless_cycle * endless_boss_hp_growth
 		if picks.size() > 1:
 			hp_multiplier *= endless_pair_hp_multiplier
 
@@ -371,8 +373,11 @@ func finish_run() -> void:
 		return
 	var record := score > best_score or time_survived > best_time
 	save_high_scores()
+	# Beating THE APEX unlocks this difficulty's achievement
+	var achievement := Achievements.for_difficulty(Difficulty.level)
+	var unlocked_now := Achievements.unlock(achievement["id"])
 	var stats := {"time": format_time(time_survived), "score": score, "scores": scores,
-		"new_record": record}
+		"new_record": record, "achievement": achievement["title"] if unlocked_now else ""}
 	var coop := get_tree().get_first_node_in_group("coop")
 	if coop != null:
 		coop.call("show_victory", stats)
@@ -498,7 +503,7 @@ func get_enemy_pool(is_air: bool) -> Array:
 func is_enemy_capped(scene: PackedScene) -> bool:
 	if scene == null or not enemy_caps.has(scene):
 		return false
-	var cap: int = enemy_caps[scene] + (Players.count - 1) * enemy_cap_coop_extra
+	var cap: int = enemy_caps[scene] + (Players.count - 1) * enemy_cap_coop_extra + Difficulty.enemy_caps()
 	var alive := 0
 	for enemy in get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("flying_enemies"):
 		# Pooled enemies are hidden; dying ones don't count anymore
@@ -524,7 +529,7 @@ func get_spawn_speed_at(progress: float) -> float:
 	var speed := lerpf(phase.start_spawn_speed, phase.peak_spawn_speed, progress)
 	if is_endless():
 		speed += (endless_cycle + 1) * endless_speed_growth
-	return minf(speed, max_spawn_speed)
+	return minf(speed, max_spawn_speed) * Difficulty.spawn_speed()
 
 
 ## How many more enemies each spawner can have alive (0 at the start).
@@ -545,7 +550,7 @@ func get_max_enemies_at(progress: float) -> int:
 	var count := lerpf(phase.start_max_enemies, phase.peak_max_enemies, progress)
 	if is_endless():
 		count += (endless_cycle + 1) * endless_max_enemies_growth
-	count = minf(count, max_arena_enemies)
+	count = maxf(minf(count, max_arena_enemies) + Difficulty.arena_enemies(), 3.0)
 	return int(round(count * (1.0 + (Players.count - 1) * coop_enemy_bonus)))
 
 
@@ -584,8 +589,9 @@ func get_extra_enemies_at(progress: float) -> int:
 ## Seconds between power-ups (the coliseum asks): shorter every phase.
 func get_power_up_interval() -> float:
 	if is_endless():
-		return endless_power_up_interval
-	return maxf(power_up_interval - phase_index * power_up_interval_per_phase, endless_power_up_interval)
+		return endless_power_up_interval * Difficulty.power_up_interval()
+	return maxf(power_up_interval - phase_index * power_up_interval_per_phase,
+		endless_power_up_interval) * Difficulty.power_up_interval()
 
 
 ## Most power-ups lying on the map at the same time.
@@ -596,7 +602,7 @@ func get_max_power_ups() -> int:
 ## A random power-up kind, with First aid more likely in endless mode.
 func pick_power_up_kind() -> String:
 	var chance := endless_first_aid_chance if is_endless() else first_aid_chance
-	if randf() < chance:
+	if randf() < chance + Difficulty.first_aid_chance():
 		return "first_aid"
 	return ["shield", "piercing", "blood_hunt", "explosive"].pick_random()
 
@@ -604,8 +610,8 @@ func pick_power_up_kind() -> String:
 ## Enemies' HP is multiplied by this (more every endless cycle).
 func get_enemy_hp_multiplier() -> float:
 	if not is_endless():
-		return 1.0
-	return 1.0 + endless_cycle * endless_enemy_hp_growth
+		return Difficulty.enemy_hp()
+	return (1.0 + endless_cycle * endless_enemy_hp_growth) * Difficulty.enemy_hp()
 
 
 # ---------------------------------------------------------------------------
@@ -662,8 +668,8 @@ func update_labels() -> void:
 ## "PHASE 2" or "ENDLESS 3" for the time label.
 func get_phase_label() -> String:
 	if is_endless():
-		return "ENDLESS %d" % (endless_cycle + 1)
-	return "PHASE %d" % (phase_index + 1)
+		return "ENDLESS %d · %s" % [endless_cycle + 1, Difficulty.name_of()]
+	return "PHASE %d · %s" % [phase_index + 1, Difficulty.name_of()]
 
 
 func update_player_labels() -> void:
@@ -696,14 +702,24 @@ func update_best_label() -> void:
 # High scores (saved in a small file with ConfigFile)
 # ---------------------------------------------------------------------------
 
+## Each difficulty has its own records. Normal uses the sections without a
+## suffix ("high_score", "players"), so saves from before difficulties count.
+func get_save_suffix() -> String:
+	if Difficulty.level == Difficulty.NORMAL:
+		return ""
+	return "_" + Difficulty.name_of().to_lower()
+
+
 func load_high_scores() -> void:
 	var file := ConfigFile.new()
+	var high_section := "high_score" + get_save_suffix()
+	var players_section := "players" + get_save_suffix()
 	if file.load(save_path) == OK:  # if there is no file yet, keep the zeros
-		best_score = file.get_value("high_score", "score", 0)
-		best_time = file.get_value("high_score", "time", 0.0)
-	if file.has_section("players"):
-		for key in file.get_section_keys("players"):
-			personal_best[key] = int(file.get_value("players", key, 0))
+		best_score = file.get_value(high_section, "score", 0)
+		best_time = file.get_value(high_section, "time", 0.0)
+	if file.has_section(players_section):
+		for key in file.get_section_keys(players_section):
+			personal_best[key] = int(file.get_value(players_section, key, 0))
 
 
 ## Saves the records this run beat. Each one is checked on its own: a run can
@@ -712,13 +728,16 @@ func save_high_scores() -> void:
 	best_score = maxi(best_score, score)
 	best_time = maxf(best_time, time_survived)
 	var file := ConfigFile.new()
-	file.set_value("high_score", "score", best_score)
-	file.set_value("high_score", "time", best_time)
+	file.load(save_path)  # keep the other difficulties' records
+	var high_section := "high_score" + get_save_suffix()
+	var players_section := "players" + get_save_suffix()
+	file.set_value(high_section, "score", best_score)
+	file.set_value(high_section, "time", best_time)
 	for id in range(1, Players.count + 1):
 		var player_name := Players.name_of(id)
 		personal_best[player_name] = maxi(int(personal_best.get(player_name, 0)), int(scores.get(id, 0)))
 	for key in personal_best:
-		file.set_value("players", key, personal_best[key])
+		file.set_value(players_section, key, personal_best[key])
 	file.save(save_path)
 
 

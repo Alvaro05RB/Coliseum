@@ -60,9 +60,14 @@ enum State {
 @export var whirlwind_max_speed_p3: float = 480.0
 @export var whirlwind_duration: float = 3.2
 @export var whirlwind_deflect_speed: float = 150.0
-@export var whirlwind_wall_stun_speed: float = 260.0
+## Crashing into a wall faster than this stuns it (its whirlwind tops out at 380-480).
+@export var whirlwind_wall_stun_speed: float = 340.0
 @export var whirlwind_damage: int = 145  # below THE APEX (phase 5, peak 180)
-@export var wall_stun_time: float = 1.0
+@export var wall_stun_time: float = 0.75
+## After a wall stun, crashes only bounce it off for this many seconds.
+@export var wall_stun_cooldown: float = 12.0
+## Phase 3: wave cuts needed to stagger it out of a magnet pull.
+@export var magnet_stagger_cuts: int = 4
 
 @export_group("Magnet & Melee")
 @export var magnet_duration: float = 1.55
@@ -118,6 +123,7 @@ var phase2: bool = false
 var phase3: bool = false
 
 var state: State = State.INTRO
+var wall_stun_cd_left: float = 0.0
 var state_timer: float = 0.0
 var attacks_since_overheat: int = 0
 var last_attack: String = ""
@@ -314,6 +320,7 @@ func _physics_process(delta: float) -> void:
 
 	thor_cooldown_left = maxf(thor_cooldown_left - delta, 0.0)
 	overheat_cd_left = maxf(overheat_cd_left - delta, 0.0)
+	wall_stun_cd_left = maxf(wall_stun_cd_left - delta, 0.0)
 	jump_cd = maxf(jump_cd - delta, 0.0)
 	contact_hit_cd = maxf(contact_hit_cd - delta, 0.0)
 	hammer_hit_cd = maxf(hammer_hit_cd - delta, 0.0)
@@ -515,8 +522,14 @@ func _spawn_phantom_hammer() -> void:
 	Audio.play("dash")
 
 
+## Cable shocks and phantom hammers: from phase 2 on (IMPOSSIBLE: Live wires,
+## from the start of the fight).
+func _live_wires() -> bool:
+	return phase2 or Difficulty.is_impossible()
+
+
 func _check_cable_shock() -> void:
-	if not phase2 or not hammer_detached:
+	if not _live_wires() or not hammer_detached:
 		return
 	var hand_pos := global_position + Vector2(facing * 52.0, -86.0)
 	for node in get_tree().get_nodes_in_group("player"):
@@ -731,7 +744,8 @@ func _check_whirlwind_wall_crash() -> void:
 		var r := coliseum.get_inner_rect()
 		if (global_position.x <= r.position.x + 56.0 and prev_vx < 0.0) or (global_position.x >= r.end.x - 56.0 and prev_vx > 0.0):
 			hit_wall = true
-	if hit_wall and absf(prev_vx) > whirlwind_wall_stun_speed:
+	if hit_wall and absf(prev_vx) > whirlwind_wall_stun_speed and wall_stun_cd_left <= 0.0:
+		wall_stun_cd_left = wall_stun_cooldown
 		state = State.WALL_STUN
 		state_timer = wall_stun_time
 		velocity.x = -signf(prev_vx) * 140.0
@@ -775,7 +789,7 @@ func _process_magnet_pull(delta: float) -> void:
 		magnet_spawn_timer = 0.30 if phase3 else 0.40
 		magnet_waves.append({"radius": 340.0, "broken": false})
 
-	var req_cuts := 3 if phase3 else 2
+	var req_cuts := magnet_stagger_cuts if phase3 else 2
 	var center := global_position + Vector2(0, -82)
 	for i in range(magnet_waves.size() - 1, -1, -1):
 		var w: Dictionary = magnet_waves[i]
@@ -899,7 +913,7 @@ func _enter_thor_throw() -> void:
 	state = State.THOR_THROW
 	state_timer = 1.15
 	thor_cooldown_left = 4.2 if phase3 else (5.5 if phase2 else 7.0)
-	thor_phantom_pending = phase2
+	thor_phantom_pending = _live_wires()
 	thor_phantom_delay = 0.26
 	velocity.x = 0.0
 	locked_facing = false

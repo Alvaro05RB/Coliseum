@@ -30,6 +30,8 @@ const HEAD_X := [87.0, 98.0, 108.0, 118.0]
 var direction := Vector2.RIGHT
 var speed: float = 210.0
 var split: bool = false
+## Bolts thrown by the split (3; 5 for the boss's last phase on Impossible).
+var split_count: int = 3
 var time_alive: float = 0.0
 var growth: float = 0.0  # 0 = just fired, 1 = full size
 var exploding: bool = false
@@ -133,7 +135,10 @@ func throw_bolts() -> void:
 	if coliseum != null and not coliseum.has_line_of_sight(global_position, target.global_position):
 		return  # they would only hit the wall
 	var aim := (target.global_position - global_position).normalized()
-	for angle in [-25.0, 0.0, 25.0]:
+	var angles: Array = [-25.0, 0.0, 25.0]
+	if split_count >= 5:
+		angles = [-40.0, -20.0, 0.0, 20.0, 40.0]
+	for angle in angles:
 		var bolt := bolt_scene.instantiate() as Node2D
 		get_tree().current_scene.add_child(bolt)
 		bolt.global_position = global_position

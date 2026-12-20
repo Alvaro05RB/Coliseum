@@ -84,6 +84,19 @@ func on_attack_frame(frame: int) -> void:
 			aim = (player.global_position - muzzle.global_position).normalized()
 	if frame == shoot_frame:
 		shoot_arrow()
+		if Difficulty.is_impossible():
+			shoot_volley()
+
+
+## IMPOSSIBLE: Volley. Two more arrows, 0.15 s apart, each one re-aimed.
+func shoot_volley() -> void:
+	for i in 2:
+		await get_tree().create_timer(0.15, false).timeout
+		if not is_inside_tree() or is_dead or is_hurt or not visible:
+			return
+		if player != null:
+			aim = (player.global_position - muzzle.global_position).normalized()
+		shoot_arrow()
 
 
 func shoot_arrow() -> void:

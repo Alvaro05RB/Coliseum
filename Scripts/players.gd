@@ -43,6 +43,8 @@ static func load_config() -> void:
 		names[id] = str(file.get_value("names", str(id), names[id]))
 		var device := str(file.get_value("devices", str(id), devices[id]))
 		devices[id] = device if device in ["keyboard", "gamepad"] else "keyboard"
+	Difficulty.level = clampi(int(file.get_value("difficulty", "level", Difficulty.level)),
+		Difficulty.EASY, Difficulty.IMPOSSIBLE)
 
 
 static func save_config() -> void:
@@ -51,6 +53,7 @@ static func save_config() -> void:
 	for id in [1, 2]:
 		file.set_value("names", str(id), names[id])
 		file.set_value("devices", str(id), devices[id])
+	file.set_value("difficulty", "level", Difficulty.level)
 	file.save(CONFIG_PATH)
 
 

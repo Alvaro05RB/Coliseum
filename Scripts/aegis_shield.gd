@@ -47,8 +47,38 @@ func absorb(amount: int) -> int:
 	flash = 1.0
 	Audio.play("shield_block")
 	if hp <= 0:
-		pop()
+		if Difficulty.is_impossible():
+			burst()
+		else:
+			pop()
 	return amount - taken
+
+
+## IMPOSSIBLE: Reactive shield. Broken by damage, it flashes white for a
+## moment (the warning), then bursts and hurts players close to it.
+const BURST_RADIUS := 120.0
+const BURST_DAMAGE := 80
+const BURST_WARNING := 0.3
+
+func burst() -> void:
+	if popping:
+		return
+	popping = true
+	var tween := create_tween()
+	tween.tween_property(self, "modulate", Color(3.0, 3.0, 3.0, 1.0), BURST_WARNING)
+	tween.tween_callback(hurt_players_nearby)
+	tween.set_parallel(true)
+	tween.tween_property(self, "scale", Vector2.ONE * BURST_RADIUS / radius, 0.15)
+	tween.tween_property(self, "modulate:a", 0.0, 0.2)
+	tween.chain().tween_callback(queue_free)
+
+
+func hurt_players_nearby() -> void:
+	Audio.play("enemy_death")
+	for target in Players.alive(get_tree()):
+		if global_position.distance_to(target.global_position) <= BURST_RADIUS + 30.0 \
+				and Coliseum.reaches(self, global_position, target):
+			target.call("take_damage", BURST_DAMAGE)
 
 
 ## Breaks with a small burst and deletes itself.

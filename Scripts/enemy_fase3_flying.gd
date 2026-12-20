@@ -23,7 +23,7 @@ extends CharacterBody2D
 @export var shot_damage: int = 70
 @export var shot_speed: float = 380.0
 ## Seconds between shots.
-@export var shoot_cooldown: float = 2.2
+@export var shoot_cooldown: float = 2.0
 ## It only shoots at players closer than this (pixels).
 @export var shoot_range: float = 620.0
 ## Frame of the "attack" animation where the projectile comes out.
@@ -132,12 +132,17 @@ func shoot() -> void:
 	if projectile_scene == null or player == null:
 		return
 	Audio.play("plasma_shot")
-	var shot := projectile_scene.instantiate() as Node2D
-	get_tree().current_scene.add_child(shot)
-	shot.global_position = muzzle.global_position
-	shot.modulate = shot_color
 	var direction := (player.global_position - muzzle.global_position).normalized()
-	shot.call("launch", direction, shot_speed, shot_damage)
+	# IMPOSSIBLE: Spread spit, 3 projectiles in a fan
+	var angles: Array = [0.0]
+	if Difficulty.is_impossible():
+		angles = [0.0, deg_to_rad(-20.0), deg_to_rad(20.0)]
+	for angle in angles:
+		var shot := projectile_scene.instantiate() as Node2D
+		get_tree().current_scene.add_child(shot)
+		shot.global_position = muzzle.global_position
+		shot.modulate = shot_color
+		shot.call("launch", direction.rotated(angle), shot_speed, shot_damage)
 
 
 func _on_frame_changed() -> void:

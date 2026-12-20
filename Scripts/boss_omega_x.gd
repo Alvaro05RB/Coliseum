@@ -39,7 +39,7 @@ const TILE := 64.0
 ## While walking it stops this far (pixels) from the player.
 @export var keep_distance: float = 200.0
 ## Seconds of walking between attacks in phases 1 and 2.
-@export var rest_times: Array[float] = [1.1, 0.75]
+@export var rest_times: Array[float] = [0.95, 0.65]
 ## Damage of landing right next to someone after a jump.
 @export var jump_land_damage: int = 100
 @export var jump_land_radius: float = 130.0
@@ -317,7 +317,7 @@ func spawn_field() -> void:
 	get_tree().current_scene.add_child(field)
 	field_centre = get_body_centre()
 	field.global_position = field_centre
-	field.call("start", field_radius[phase - 1], field_grow_time[phase - 1])
+	field.call("start", field_radius[field_tier()], field_grow_time[field_tier()])
 	field.connect("peaked", on_field_peaked)
 	field_hits.clear()
 	Audio.play("boss_beam_warn")
@@ -343,7 +343,7 @@ func on_field_peaked() -> void:
 	if is_dead:
 		return
 	Audio.play("boss_slam")
-	var radius: float = field_radius[phase - 1]
+	var radius: float = field_radius[field_tier()]
 	var far_target: Node2D = null
 	for target in Players.alive(get_tree()):
 		if (target.global_position as Vector2).distance_to(field_centre) > radius:
@@ -353,10 +353,10 @@ func on_field_peaked() -> void:
 		return
 	# One bolt of the ring flies straight at the far player
 	var aim := (far_target.global_position - field_centre).angle()
-	var count: int = ring_bolts[phase - 1]
+	var count: int = ring_bolts[field_tier()]
 	fire_ring(count, aim, radius)
-	if phase == 2:
-		await get_tree().create_timer(second_ring_delay).timeout
+	if field_tier() == 1:
+		await get_tree().create_timer(second_ring_delay, false).timeout
 		if is_inside_tree() and not is_dead:
 			fire_ring(count, aim + PI / count, radius)  # in the gaps of the first
 
@@ -410,8 +410,36 @@ func punch_players() -> void:
 			Audio.play("boss_slam")
 
 
+## Which field_radius / field_grow_time / ring_bolts entry to use: phase 2's
+## once it is enraged, and always on Impossible.
+func field_tier() -> int:
+	return 1 if phase == 2 or Difficulty.is_impossible() else 0
+
+
+## IMPOSSIBLE: Quake punch. The roll ends in a slam that sends a pink
+## shockwave both ways along the floor (jump over it).
+const QUAKE_WAVE_SCRIPT := preload("res://Scripts/fire_wave.gd")
+
+func send_quake_waves() -> void:
+	if not is_on_floor():
+		return
+	Audio.play("boss_slam")
+	spawn_explosion(global_position + Vector2(facing * 60.0, -20), 1.8)
+	for dir in [-1, 1]:
+		var wave := Node2D.new()
+		wave.set_script(QUAKE_WAVE_SCRIPT)
+		wave.set("direction", dir)
+		wave.set("damage", 90)
+		wave.set("outer_color", Color(1.0, 0.3, 0.85, 0.85))
+		wave.set("inner_color", Color(1.0, 0.8, 1.0, 0.9))
+		get_tree().current_scene.add_child(wave)
+		wave.global_position = global_position + Vector2(dir * 70.0, 0)
+
+
 ## The opening after a punch.
 func start_recover() -> void:
+	if Difficulty.is_impossible():
+		send_quake_waves()
 	sprite.frame = 6
 	sprite.speed_scale = 0.8
 	set_state("recover", recover_time)

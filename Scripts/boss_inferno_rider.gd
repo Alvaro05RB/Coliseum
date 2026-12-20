@@ -64,7 +64,7 @@ const TILE := 64.0
 ## Damage of being run over (once per ride).
 @export var ride_damage: int = 130
 ## Seconds between attacks in phases 1, 2 and 3.
-@export var rest_times: Array[float] = [1.0, 0.8, 0.6]
+@export var rest_times: Array[float] = [0.85, 0.7, 0.5]
 ## It stops this far (pixels) from the end of its floor.
 @export var edge_margin: float = 40.0
 
@@ -428,7 +428,7 @@ func start_ride(dir: int, max_time: float) -> void:
 	sprite.play("ride")
 	sprite.speed_scale = 2.0
 	Audio.play("dash")
-	if phase >= 2:
+	if phase >= 2 or Difficulty.is_impossible():  # IMPOSSIBLE: burning trail always
 		start_trail()
 	set_state("ride", max_time)
 
@@ -532,7 +532,11 @@ func throw_fireballs() -> void:
 		fireball.set_script(FIREBALL_SCRIPT)
 		get_tree().current_scene.add_child(fireball)
 		fireball.global_position = from
-		fireball.call("launch", aim.rotated(deg_to_rad(angle)), fireball_speed, phase >= 2)
+		# IMPOSSIBLE: Scorched earth, fireballs split from the start (5 bolts in phase 3)
+		var impossible := Difficulty.is_impossible()
+		if impossible and phase == 3:
+			fireball.set("split_count", 5)
+		fireball.call("launch", aim.rotated(deg_to_rad(angle)), fireball_speed, phase >= 2 or impossible)
 
 
 # ---------------------------------------------------------------------------
@@ -632,7 +636,7 @@ func start_portal_ride() -> void:
 	sprite.play("ride")
 	sprite.speed_scale = 2.0
 	Audio.play("dash")
-	if phase >= 2:
+	if phase >= 2 or Difficulty.is_impossible():  # IMPOSSIBLE: burning trail always
 		start_trail()
 	set_state("portal_in", 2.0)
 

@@ -38,12 +38,12 @@ extends CharacterBody2D
 @export var bolt_scene: PackedScene = preload("res://Scenes/plasma_bolt.tscn")
 @export var beam_scene: PackedScene = preload("res://Scenes/boss_beam.tscn")
 @export var explosion_scene: PackedScene = preload("res://Scenes/projectile_impact.tscn")
-@export var bolt_damage: int = 120
+@export var bolt_damage: int = 130
 @export var bolt_speed: float = 300.0
 @export var orb_damage: int = 100
 @export var contact_damage: int = 80
 ## Seconds of floating between two attacks (shorter in phase 2).
-@export var hover_time: float = 2.2
+@export var hover_time: float = 1.9
 ## Seconds it stays overheated near the floor.
 @export var overheat_time: float = 3.0
 
@@ -250,6 +250,9 @@ func attack_beams() -> void:
 	var offsets := [0.0] if phase == 1 else [0.0, -220.0, 220.0]
 	for offset in offsets:
 		spawn_beam(player.global_position.x + offset)
+		if Difficulty.is_impossible() and phase == 2:
+			# IMPOSSIBLE: each beam is followed by one where the player went
+			get_tree().create_timer(0.4, false).timeout.connect(spawn_follow_beam)
 		await get_tree().create_timer(0.35).timeout
 		if not is_inside_tree() or is_dead:
 			return
@@ -284,6 +287,11 @@ func spawn_bolt(direction: Vector2, speed: float, damage: int, homing: bool) -> 
 	get_tree().current_scene.add_child(bolt)
 	bolt.global_position = muzzle.global_position
 	bolt.call("launch", direction, speed, damage)
+
+
+func spawn_follow_beam() -> void:
+	if is_inside_tree() and not is_dead and is_instance_valid(player):
+		spawn_beam(player.global_position.x)
 
 
 func spawn_beam(x: float) -> void:
@@ -322,10 +330,24 @@ func update_overheat(delta: float) -> void:
 	var flash := 0.5 + 0.5 * sin(time_alive * 12.0)
 	sprite.self_modulate = Color(1.0, 0.7 + 0.3 * flash, 0.4 + 0.6 * flash)
 
+	# IMPOSSIBLE: Meltdown, it glows white just before venting a ring of bolts
+	if Difficulty.is_impossible() and state_time_left < 0.45:
+		sprite.self_modulate = Color(1.6, 1.6, 1.6)
+
 	if state_time_left <= 0:
 		smoke.emitting = false
 		sprite.self_modulate = Color.WHITE
+		if Difficulty.is_impossible():
+			vent_meltdown_ring()
 		start_hover()
+
+
+## IMPOSSIBLE: a ring of 12 bolts when an overheat ends (step back from it).
+func vent_meltdown_ring() -> void:
+	Audio.play("plasma_shot")
+	var offset := randf() * TAU
+	for i in 12:
+		spawn_bolt(Vector2.from_angle(offset + TAU * i / 12.0), bolt_speed * 0.8, bolt_damage, false)
 
 
 # ---------------------------------------------------------------------------

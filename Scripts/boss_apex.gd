@@ -213,6 +213,7 @@ var leap_to := Vector2.ZERO
 var aim_point := Vector2.ZERO
 var target_velocity := Vector2.ZERO
 var shots_left: int = 0
+var snipe_total: int = 3  # beams in this snipe or strafe (the first aims longer)
 var cross_centre := Vector2.ZERO
 var crosses_left: int = 0
 var waves_left: int = 0
@@ -582,7 +583,8 @@ func start_next_attack() -> void:
 		"leap":
 			start_leap()
 		"snipe":
-			shots_left = 3
+			shots_left = 4 if Difficulty.is_impossible() else 3  # IMPOSSIBLE: one more
+			snipe_total = shots_left
 			start_snipe()
 		"cross":
 			crosses_left = 2
@@ -607,6 +609,7 @@ func start_next_attack() -> void:
 			start_volley()
 		"strafe":
 			shots_left = 3
+			snipe_total = 3
 			start_snipe()
 
 
@@ -671,7 +674,8 @@ func update_dash(delta: float) -> void:
 				set_state("dash_recover", dash_recover_time)
 				opening = true
 				play("dash_recover")
-				if act == 1 and hp <= max_hp * afterimage_at:
+				# IMPOSSIBLE: Apex predator, the ghost dash from full HP
+				if act == 1 and (hp <= max_hp * afterimage_at or Difficulty.is_impossible()):
 					ghost = {"from": dash_from, "to": dash_to, "x": dash_from, "y": dash_y,
 						"wait": 0.35, "dir": facing, "hits": []}
 		"dash_recover":
@@ -818,7 +822,7 @@ func slam(radius: float, damage: int) -> void:
 func start_snipe() -> void:
 	aim_point = player.global_position
 	target_velocity = Vector2.ZERO
-	var first := shots_left == 3 or act == 3
+	var first := shots_left == snipe_total or act == 3
 	set_state("snipe_aim", aim_time if first else aim_time * 0.65)
 	if act == 3:
 		state_length = strafe_aim_time
@@ -1190,7 +1194,8 @@ func take_damage(amount: int) -> void:
 		update_boss_bar()
 		start_transform(3)
 		return
-	if not enraged and act == 3 and hp <= max_hp * enrage_at and before > max_hp * enrage_at:
+	var enrage_line := get_enrage_at()
+	if not enraged and act == 3 and hp <= max_hp * enrage_line and before > max_hp * enrage_line:
 		enraged = true
 		Audio.play("boss_roar")
 		shake(8.0, 0.4)
@@ -1353,3 +1358,9 @@ func draw_beam(a: Vector2, b: Vector2, color: Color, strength: float) -> void:
 
 func with_alpha(c: Color, a: float) -> Color:
 	return Color(c.r, c.g, c.b, c.a * a)
+
+
+## Below this part of its HP it enrages (IMPOSSIBLE: Apex predator, right
+## after act 3 starts at 33%).
+func get_enrage_at() -> float:
+	return 0.32 if Difficulty.is_impossible() else enrage_at

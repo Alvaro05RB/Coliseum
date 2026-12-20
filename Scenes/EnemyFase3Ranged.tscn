@@ -307,7 +307,7 @@ collision_layer = 4
 script = ExtResource("3_ranged")
 max_hp = 75
 speed = 120.0
-attack_cooldown = 2.0
+attack_cooldown = 1.8
 score_value = 150
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1030552956]

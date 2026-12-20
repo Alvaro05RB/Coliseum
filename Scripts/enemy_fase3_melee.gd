@@ -51,9 +51,33 @@ func on_attack_frame(frame: int) -> void:
 	for body in attack_hitbox.get_overlapping_bodies():
 		if body.has_method("take_damage") and can_reach(body):
 			body.call("take_damage", slash_damage)
+	if Difficulty.is_impossible():
+		send_sword_wave()
 
 
 ## True if no wall stands between him and the body (the sword's hitbox
 ## sticks out far enough to poke through a thin wall or pillar).
 func can_reach(body: Node2D) -> bool:
 	return Coliseum.reaches(self, get_body_centre(), body)
+
+
+# ---------------------------------------------------------------------------
+# IMPOSSIBLE: Sword wave. Each slash also sends a crescent along the floor.
+# ---------------------------------------------------------------------------
+
+const WAVE_SCENE := preload("res://Scenes/plasma_bolt.tscn")
+const WAVE_SPEED := 460.0
+const WAVE_DAMAGE := 70
+
+
+func send_sword_wave() -> void:
+	var wave := WAVE_SCENE.instantiate() as Node2D
+	wave.modulate = Color(1.4, 1.2, 0.6)
+	wave.set("wobble_angle", 0.0)
+	get_tree().current_scene.add_child(wave)
+	wave.global_position = get_body_centre() + Vector2(facing * 40.0, 18.0)
+	var look := wave.get_node_or_null("Sprite2D") as Sprite2D
+	if look != null:
+		look.scale *= Vector2(0.7, 1.8)  # tall and thin: a crescent
+		wave.set("sprite_scale", look.scale)
+	wave.call("launch", Vector2(facing, 0), WAVE_SPEED, WAVE_DAMAGE)

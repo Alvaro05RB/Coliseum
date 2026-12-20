@@ -21,7 +21,7 @@ collision_layer = 4
 script = ExtResource("1_script")
 max_hp = 70
 speed = 115.0
-attack_cooldown = 2.4
+attack_cooldown = 2.15
 score_value = 150
 dodge_chance = 0.0
 

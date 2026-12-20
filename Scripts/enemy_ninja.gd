@@ -35,10 +35,12 @@ var dash_dir: int = 1
 var dash_target_x: float = 0.0
 var dash_time_left: float = 0.0
 var dash_hit_done: bool = false
+var return_cut_done: bool = false
 
 
 func reset_enemy() -> void:
 	dash_state = ""
+	return_cut_done = false
 	super()
 
 
@@ -120,6 +122,7 @@ func finish_dash() -> void:
 
 func end_dash_attack() -> void:
 	dash_state = ""
+	return_cut_done = false
 	is_attacking = false
 	cooldown_left = attack_cooldown
 
@@ -143,6 +146,11 @@ func hit_player_once() -> void:
 
 func _on_animation_finished() -> void:
 	if sprite.animation == "dash_end":
+		# IMPOSSIBLE: Return cut, a second dash back through the player
+		if Difficulty.is_impossible() and not return_cut_done and can_return_cut():
+			return_cut_done = true
+			start_windup()
+			return
 		end_dash_attack()
 		return
 	super()
@@ -158,3 +166,11 @@ func update_animation() -> void:
 	if dash_state != "":
 		return
 	super()
+
+
+## The player is still on his level, within reach, nothing in between.
+func can_return_cut() -> bool:
+	if not find_player():
+		return false
+	var same_level := absf(player.get_feet_position().y - global_position.y) <= max_dash_height
+	return same_level and absf(player.global_position.x - global_position.x) <= dash_range and has_clear_path()

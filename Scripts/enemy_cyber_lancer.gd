@@ -144,6 +144,17 @@ func start_arc() -> void:
 	sprite.play("arc")
 	state_left = 3.0 / 11.0 + 0.05
 	Audio.play("enemy_slash")
+	# IMPOSSIBLE: Arc wave, the sweep also sends a plasma bolt out each side
+	if Difficulty.is_impossible():
+		for dir in [-1, 1]:
+			var bolt := ARC_BOLT_SCENE.instantiate() as Node2D
+			bolt.modulate = Color(0.4, 1.0, 1.0)
+			get_tree().current_scene.add_child(bolt)
+			bolt.global_position = get_body_centre() + Vector2(dir * 40.0, 0.0)
+			bolt.call("launch", Vector2(dir, 0), 380.0, int(arc_damage * 0.5))
+
+
+const ARC_BOLT_SCENE := preload("res://Scenes/plasma_bolt.tscn")
 
 
 func end_combo() -> void:
