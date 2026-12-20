@@ -17,10 +17,10 @@ const COLORS: Array[Color] = [
 	Color(1.0, 0.3, 0.35),
 ]
 const DESCRIPTIONS: Array[String] = [
-	"Weaker, slower enemies, fewer of them, more healing",
+	"Weaker, slower enemies, fewer of them, more healing; duels: more HP, less damage",
 	"The coliseum as it was meant to be",
-	"Stronger enemies, more of them, less healing",
-	"Hard, and worse: every enemy and boss has a new ability",
+	"Stronger enemies, more of them, less healing; duels: less HP, more damage",
+	"Hardest enemies, new abilities; duels: low HP, high damage, rare healing"
 ]
 
 ## Each knob: one value per difficulty (EASY, NORMAL, HARD, IMPOSSIBLE).
@@ -88,6 +88,27 @@ static func apply_move_speed(node: Node) -> void:
 			base[property] = value
 		node.set(property, float(base[property]) * move_speed())
 	node.set_meta("base_move_speeds", base)
+
+
+## In duels, the monster-run damage-taken setting becomes a player-health
+## multiplier: harder settings mean less health for both duelists.
+static func duel_hp_multiplier() -> float:
+	return DAMAGE_TAKEN[NORMAL] / DAMAGE_TAKEN[level]
+
+
+## In duels, harder settings raise both players' weapon damage instead of
+## making enemies tougher (there are no enemies in this mode).
+static func duel_damage_multiplier() -> float:
+	return ENEMY_HP[level] / ENEMY_HP[NORMAL]
+
+
+## First-aid probability per duel power-up spawn. Keep healing scarce at high
+## difficulty while other power-ups continue to appear normally.
+const DUEL_FIRST_AID_CHANCE: Array[float] = [0.35, 0.2, 0.1, 0.03]
+
+
+static func duel_first_aid_chance() -> float:
+	return DUEL_FIRST_AID_CHANCE[clampi(level, EASY, IMPOSSIBLE)]
 
 
 static func spawn_speed() -> float:

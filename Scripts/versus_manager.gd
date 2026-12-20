@@ -81,8 +81,9 @@ func start_round() -> void:
 		coliseum.clear_power_ups()
 	state = "countdown"
 	time_left = COUNTDOWN_TIME
-	var final := wins[1] == ROUNDS_TO_WIN - 1 and wins[2] == ROUNDS_TO_WIN - 1
-	banner("FINAL ROUND" if final else "ROUND %d" % round_number, Color(0.85, 0.7, 1.0))
+	var final_round: bool = int(wins[1]) == ROUNDS_TO_WIN - 1 \
+			and int(wins[2]) == ROUNDS_TO_WIN - 1
+	banner("FINAL ROUND" if final_round else "ROUND %d" % round_number, Color(0.85, 0.7, 1.0))
 	update_score_label()
 
 

@@ -23,6 +23,10 @@ extends Node
 
 @export var phases: Array[WavePhase] = []
 
+## Extra difficulty for the first four phases, shared by solo and co-op.
+const PHASE_ENEMY_HP_MULTIPLIERS: Array[float] = [1.5, 1.7, 1.9, 2.1, 1.0]
+const PHASE_INCOMING_DAMAGE_MULTIPLIERS: Array[float] = [1.35, 1.45, 1.55, 1.65]
+
 @export_group("Endless")
 ## Seconds of enemies before each pair of bosses.
 @export var endless_duration: float = 60.0
@@ -158,11 +162,10 @@ func _ready() -> void:
 			boss_panels.append(panel)
 	if not Players.loaded:
 		Players.load_config()  # the difficulty picks which records to load
-	if Players.versus:
-		# 1 VS 1 (versus_manager.gd runs the rounds): no phases, enemies,
-		# score or records. Only the banner and the power-up rules are used.
+	if Players.duel_mode:
+		# Duels run their own rounds: no monster phases, enemies, score or records.
 		running = false
-		state = "versus"
+		state = "duel"
 		for label in [score_label, time_label, best_label]:
 			if label != null:
 				label.visible = false
@@ -305,6 +308,7 @@ func start_boss_fight() -> void:
 		hp_multiplier *= 1.0 + endless_cycle * endless_boss_hp_growth
 		if picks.size() > 1:
 			hp_multiplier *= endless_pair_hp_multiplier
+	hp_multiplier *= get_phase_difficulty_multiplier()
 
 	var coliseum := get_tree().get_first_node_in_group("coliseum") as Coliseum
 	var names: Array = []
@@ -611,8 +615,6 @@ func get_max_power_ups() -> int:
 
 ## A random power-up kind, with First aid more likely in endless mode.
 func pick_power_up_kind() -> String:
-	if Players.versus:  # no healing in a duel
-		return ["shield", "piercing", "blood_hunt", "explosive"].pick_random()
 	var chance := endless_first_aid_chance if is_endless() else first_aid_chance
 	if randf() < chance + Difficulty.first_aid_chance():
 		return "first_aid"
@@ -621,9 +623,21 @@ func pick_power_up_kind() -> String:
 
 ## Enemies' HP is multiplied by this (more every endless cycle).
 func get_enemy_hp_multiplier() -> float:
+	var phase_multiplier: float = get_phase_difficulty_multiplier()
 	if not is_endless():
-		return Difficulty.enemy_hp()
-	return (1.0 + endless_cycle * endless_enemy_hp_growth) * Difficulty.enemy_hp()
+		return phase_multiplier * Difficulty.enemy_hp()
+	return phase_multiplier * (1.0 + endless_cycle * endless_enemy_hp_growth) * Difficulty.enemy_hp()
+
+
+func get_phase_difficulty_multiplier() -> float:
+	var phase_slot: int = mini(phase_index, PHASE_ENEMY_HP_MULTIPLIERS.size() - 1)
+	return PHASE_ENEMY_HP_MULTIPLIERS[phase_slot]
+
+
+func get_early_phase_incoming_damage_multiplier() -> float:
+	if phase_index < PHASE_INCOMING_DAMAGE_MULTIPLIERS.size():
+		return PHASE_INCOMING_DAMAGE_MULTIPLIERS[phase_index]
+	return 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -669,7 +683,7 @@ func show_floating_points(points: int, where: Vector2) -> void:
 # ---------------------------------------------------------------------------
 
 func update_labels() -> void:
-	if Players.versus:
+	if Players.duel_mode:
 		return
 	update_player_labels()
 	if score_label != null:

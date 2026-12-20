@@ -60,6 +60,8 @@ func _physics_process(delta: float) -> void:
 	zoom = zoom.lerp(Vector2(wanted, wanted), minf(zoom_speed * delta, 1.0))
 
 	if Players.count > 1:
+		if Players.duel_mode:
+			constrain_duel_players()
 		keep_players_in_view()
 
 
@@ -85,3 +87,15 @@ func keep_players_in_view() -> void:
 		if target is CharacterBody2D and clamped.x != target.global_position.x:
 			target.velocity.x = 0.0
 		target.global_position = clamped
+
+
+func constrain_duel_players() -> void:
+	if coliseum == null:
+		return
+	var rect := coliseum.get_duel_rect()
+	for target in Players.alive(get_tree()):
+		var safe_x := clampf(target.global_position.x, rect.position.x + 28.0, rect.end.x - 28.0)
+		if safe_x != target.global_position.x:
+			target.global_position.x = safe_x
+			if target is CharacterBody2D:
+				target.velocity.x = 0.0

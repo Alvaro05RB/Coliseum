@@ -114,6 +114,9 @@ func parry(by_player: Node2D) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if is_queued_for_deletion() or hit_targets.has(body):
 		return
+	if Players.duel_mode and body.is_in_group("player") and body.has_method("try_block_projectile") \
+			and body.call("try_block_projectile", self, true):
+		return
 	if not body.has_method("take_damage") or body.get("is_dead"):
 		return
 	hit_targets.append(body)

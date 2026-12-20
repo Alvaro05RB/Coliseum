@@ -18,15 +18,12 @@ enum State {
 	APPROACH,
 	WHIRLWIND_WINDUP,
 	WHIRLWIND,
-	WALL_STUN,
 	MAGNET_PULL,
-	MAGNET_STAGGER,
 	MELEE_SLAM,
 	THOR_THROW,
 	THOR_HOLD,
 	THOR_RETURN,
 	THOR_LEAP,
-	OVERHEAT,
 	PHASE2_SHIFT,
 	PHASE3_SHIFT,
 	DEAD,
@@ -47,9 +44,6 @@ enum State {
 @export var approach_duration_p1: float = 0.45
 @export var approach_duration_p2: float = 0.30
 @export var approach_duration_p3: float = 0.25
-@export var attacks_before_overheat: int = 6
-@export var overheat_chance: float = 0.45
-@export var overheat_cooldown: float = 16.0
 
 @export_group("Whirlwind")
 @export var whirlwind_windup: float = 0.42
@@ -60,12 +54,8 @@ enum State {
 @export var whirlwind_max_speed_p3: float = 480.0
 @export var whirlwind_duration: float = 3.2
 @export var whirlwind_deflect_speed: float = 150.0
-## Crashing into a wall faster than this stuns it (its whirlwind tops out at 380-480).
-@export var whirlwind_wall_stun_speed: float = 340.0
+@export var whirlwind_wall_bounce_speed: float = 260.0
 @export var whirlwind_damage: int = 145  # below THE APEX (phase 5, peak 180)
-@export var wall_stun_time: float = 0.75
-## After a wall stun, crashes only bounce it off for this many seconds.
-@export var wall_stun_cooldown: float = 12.0
 ## Phase 3: wave cuts needed to stagger it out of a magnet pull.
 @export var magnet_stagger_cuts: int = 4
 
@@ -97,11 +87,6 @@ enum State {
 @export var phantom_hammer_damage: int = 100
 @export var cable_shock_damage: int = 80
 
-@export_group("Overheat")
-@export var overheat_time_p1: float = 1.90
-@export var overheat_time_p2: float = 1.60
-@export var overheat_time_p3: float = 1.45
-@export var overheat_damage_mult: float = 1.75
 @export var melee_taken_mult: float = 1.25
 
 @onready var visual_root: Node2D = $Visual
@@ -123,12 +108,9 @@ var phase2: bool = false
 var phase3: bool = false
 
 var state: State = State.INTRO
-var wall_stun_cd_left: float = 0.0
 var state_timer: float = 0.0
-var attacks_since_overheat: int = 0
 var last_attack: String = ""
 var thor_cooldown_left: float = 0.0
-var overheat_cd_left: float = 0.0
 var jump_cd: float = 0.0
 var contact_hit_cd: float = 0.0
 var hammer_hit_cd: float = 0.0
@@ -319,8 +301,6 @@ func _physics_process(delta: float) -> void:
 		unstuck.update(self, player, delta)
 
 	thor_cooldown_left = maxf(thor_cooldown_left - delta, 0.0)
-	overheat_cd_left = maxf(overheat_cd_left - delta, 0.0)
-	wall_stun_cd_left = maxf(wall_stun_cd_left - delta, 0.0)
 	jump_cd = maxf(jump_cd - delta, 0.0)
 	contact_hit_cd = maxf(contact_hit_cd - delta, 0.0)
 	hammer_hit_cd = maxf(hammer_hit_cd - delta, 0.0)
@@ -336,9 +316,6 @@ func _physics_process(delta: float) -> void:
 		visual_root.modulate = Color(1.0, 0.45, 0.45) if flash_timer > 0.0 else Color.WHITE
 	elif state == State.PHASE2_SHIFT or state == State.PHASE3_SHIFT:
 		visual_root.modulate = Color(1.4, 0.45, 0.55)
-	elif state == State.OVERHEAT or state == State.WALL_STUN or state == State.MAGNET_STAGGER:
-		var pulse_o := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.02)
-		visual_root.modulate = Color(1.15, 0.7 * pulse_o, 0.55 * pulse_o)
 	elif phase3 and (Time.get_ticks_msec() / 160) % 2 == 0:
 		visual_root.modulate = Color(1.25, 0.68, 0.75)
 	elif phase2 and (Time.get_ticks_msec() / 220) % 2 == 0:
@@ -364,12 +341,8 @@ func _physics_process(delta: float) -> void:
 			_process_whirlwind_windup(delta)
 		State.WHIRLWIND:
 			_process_whirlwind(delta)
-		State.WALL_STUN:
-			_process_wall_stun(delta)
 		State.MAGNET_PULL:
 			_process_magnet_pull(delta)
-		State.MAGNET_STAGGER:
-			_process_magnet_stagger(delta)
 		State.MELEE_SLAM:
 			_process_melee_slam(delta)
 		State.THOR_THROW:
@@ -380,8 +353,6 @@ func _physics_process(delta: float) -> void:
 			_process_thor_return(delta)
 		State.THOR_LEAP:
 			_process_thor_leap(delta)
-		State.OVERHEAT:
-			_process_overheat(delta)
 		State.PHASE2_SHIFT:
 			_process_shift(delta, 320.0)
 		State.PHASE3_SHIFT:
@@ -626,8 +597,6 @@ func _process_approach(delta: float) -> void:
 				return
 		var choice := _pick_next_attack(player.global_position)
 		match choice:
-			"OVERHEAT":
-				_enter_overheat()
 			"WHIRLWIND":
 				_enter_whirlwind_windup()
 			"MAGNET_PULL":
@@ -647,12 +616,6 @@ func _on_warp_arrive() -> void:
 
 
 func _pick_next_attack(player_pos: Vector2) -> String:
-	if attacks_since_overheat >= attacks_before_overheat and overheat_cd_left <= 0.0:
-		if randf() <= overheat_chance:
-			attacks_since_overheat = 0
-			overheat_cd_left = overheat_cooldown
-			return "OVERHEAT"
-		attacks_since_overheat = maxi(attacks_before_overheat - 3, 0)
 	var dx: float = absf(player_pos.x - global_position.x)
 	var dy: float = global_position.y - player_pos.y
 	var pool: Array[String] = []
@@ -672,7 +635,6 @@ func _pick_next_attack(player_pos: Vector2) -> String:
 		pool.erase(last_attack)
 	var chosen: String = pool[randi() % pool.size()]
 	last_attack = chosen
-	attacks_since_overheat += 1
 	return chosen
 
 
@@ -744,25 +706,12 @@ func _check_whirlwind_wall_crash() -> void:
 		var r := coliseum.get_inner_rect()
 		if (global_position.x <= r.position.x + 56.0 and prev_vx < 0.0) or (global_position.x >= r.end.x - 56.0 and prev_vx > 0.0):
 			hit_wall = true
-	if hit_wall and absf(prev_vx) > whirlwind_wall_stun_speed and wall_stun_cd_left <= 0.0:
-		wall_stun_cd_left = wall_stun_cooldown
-		state = State.WALL_STUN
-		state_timer = wall_stun_time
-		velocity.x = -signf(prev_vx) * 140.0
-		velocity.y = -180.0
+	if hit_wall and absf(prev_vx) > whirlwind_wall_bounce_speed:
+		# Bounce off the arena wall without interrupting or stunning the boss.
+		velocity.x = -signf(prev_vx) * maxf(absf(prev_vx), 220.0)
 		Audio.play("boss_slam")
-		_trigger_camera_shake(10.0, 0.28)
+		_trigger_camera_shake(6.0, 0.16)
 		_spawn_spark_burst(global_position + Vector2(signf(prev_vx) * 44.0, -76.0), 12, COL_ALERT)
-		_spawn_fx(global_position + Vector2(0, -76), COL_ALERT, 1.8)
-		_set_state_label("WALL_STUN")
-		_play_anim("stun")
-
-
-func _process_wall_stun(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0.0, 600.0 * delta)
-	state_timer -= delta
-	if state_timer <= 0.0:
-		_enter_approach(0.3)
 
 
 func _enter_magnet_pull() -> void:
@@ -803,14 +752,6 @@ func _process_magnet_pull(delta: float) -> void:
 				if magnet_cuts >= req_cuts and not pull_broken:
 					pull_broken = true
 					_spawn_spark_burst(center, 12, COL_CORE)
-					if phase3:
-						magnet_waves.clear()
-						state = State.MAGNET_STAGGER
-						state_timer = 0.55
-						_trigger_camera_shake(6.0, 0.16)
-						_set_state_label("MAGNET_STAGGER (x1.5)")
-						_play_anim("stun")
-						return
 					_set_state_label("MAGNET_BROKEN")
 		if float(w["radius"]) <= 28.0:
 			magnet_waves.remove_at(i)
@@ -830,13 +771,6 @@ func _process_magnet_pull(delta: float) -> void:
 				last_attack = "THOR_THROW"
 				_enter_thor_throw()
 				return
-		_enter_approach(0.25)
-
-
-func _process_magnet_stagger(delta: float) -> void:
-	velocity.x = 0.0
-	state_timer -= delta
-	if state_timer <= 0.0:
 		_enter_approach(0.25)
 
 
@@ -1098,31 +1032,10 @@ func _finish_thor_leap_landing() -> void:
 		var dy := absf(global_position.y - player.global_position.y)
 		var chain_prob := 0.85 if phase2 else 0.55
 		if dist <= 220.0 and dy <= 105.0 and randf() <= chain_prob:
-			attacks_since_overheat += 1
 			last_attack = "MELEE_SLAM"
 			_enter_melee_slam(melee_chain_windup)
 			return
 	_enter_approach()
-
-
-func _enter_overheat() -> void:
-	state = State.OVERHEAT
-	state_timer = overheat_time_p3 if phase3 else (overheat_time_p2 if phase2 else overheat_time_p1)
-	attacks_since_overheat = 0
-	locked_facing = true
-	velocity.x = 0.0
-	hammer_detached = false
-	cable_line.visible = false
-	Audio.play("boss_roar")
-	_set_state_label("OVERHEAT (x1.75)")
-	_play_anim("overheat")
-
-
-func _process_overheat(delta: float) -> void:
-	velocity.x = move_toward(velocity.x, 0.0, 800.0 * delta)
-	state_timer -= delta
-	if state_timer <= 0.0:
-		_enter_approach(0.25)
 
 
 func _enter_phase2_shift() -> void:
@@ -1240,9 +1153,6 @@ func _update_hammer_visual(_delta: float) -> void:
 		if state == State.WHIRLWIND_WINDUP or state == State.WHIRLWIND:
 			hammer_node.position = Vector2(cos(spin_angle) * 68.0, -76.0 + sin(spin_angle) * 18.0)
 			hammer_node.rotation = spin_angle
-		elif state == State.OVERHEAT:
-			hammer_node.position = Vector2(facing * 44.0, -24.0)
-			hammer_node.rotation = 0.4 * facing
 		else:
 			hammer_node.position = Vector2(facing * 54.0, -86.0)
 			hammer_node.rotation = 0.0
@@ -1255,10 +1165,6 @@ func take_damage(amount: int) -> void:
 		Audio.play("sword_hit")
 		return
 	var mult := melee_taken_mult if Players.last_hit_melee else 1.0
-	if state == State.OVERHEAT or state == State.WALL_STUN:
-		mult *= overheat_damage_mult
-	elif state == State.MAGNET_STAGGER:
-		mult *= 1.5
 	var final_dmg := int(round(amount * mult))
 	hp = maxi(hp - final_dmg, 0)
 	_update_boss_bar()
@@ -1311,7 +1217,7 @@ func _spawn_fx(where: Vector2, col: Color, sc: float) -> void:
 
 
 func _draw_boss_placeholder() -> void:
-	var kneel := 22.0 if state == State.OVERHEAT else 0.0
+	var kneel := 0.0
 	placeholder.draw_rect(Rect2(Vector2(-46, -150 + kneel), Vector2(92, 150 - kneel)), COL_BASE)
 	placeholder.draw_rect(Rect2(Vector2(-58, -142 + kneel), Vector2(26, 42)), COL_LIGHT)
 	placeholder.draw_rect(Rect2(Vector2(32, -142 + kneel), Vector2(26, 42)), COL_LIGHT)
@@ -1319,8 +1225,6 @@ func _draw_boss_placeholder() -> void:
 	var reactor_col := COL_NEON
 	if phase2 and (Time.get_ticks_msec() / 160) % 2 == 0:
 		reactor_col = COL_ALERT
-	elif state == State.OVERHEAT or state == State.WALL_STUN:
-		reactor_col = Color(1.0, 0.6, 0.2)
 	placeholder.draw_circle(Vector2(0, -92 + kneel), 18.0, reactor_col)
 	placeholder.draw_circle(Vector2(0, -92 + kneel), 9.0, COL_CORE)
 	placeholder.draw_rect(Rect2(Vector2(6, -138 + kneel), Vector2(24, 9)), COL_ALERT if state == State.MELEE_SLAM else COL_NEON)

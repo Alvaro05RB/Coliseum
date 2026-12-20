@@ -90,6 +90,36 @@ func launch(new_direction: Vector2, new_speed: float, new_damage: int) -> void:
 	update_rotation()
 
 
+## In duel mode a melee swing sends an opponent's energy bolt back at them.
+func parry(by_player: Node2D) -> void:
+	if is_queued_for_deletion() or not Players.duel_mode:
+		return
+	var defender_id := int(by_player.get("player_id"))
+	var opponent: Node2D = null
+	for target in Players.alive(get_tree()):
+		if target != by_player:
+			opponent = target as Node2D
+			break
+	if opponent == null:
+		return
+	remove_from_group("parryable")
+	remove_from_group("player_projectiles")
+	owner_id = defender_id
+	direction = (opponent.global_position - global_position).normalized()
+	if direction == Vector2.ZERO:
+		direction = Vector2.RIGHT if by_player.get("facing") == 1 else Vector2.LEFT
+	speed = maxf(speed, 650.0)
+	homing_time = 0.0
+	max_hits = 1
+	time_alive = 0.0
+	hit_targets.clear()
+	set_deferred("collision_mask", 2)
+	update_rotation()
+	Players.last_hitter = defender_id
+	Players.last_hit_melee = true
+	show_impact(global_position)
+
+
 func _physics_process(delta: float) -> void:
 	time_alive += delta
 
@@ -158,6 +188,15 @@ func show_impact(where: Vector2) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if is_queued_for_deletion() or hit_targets.has(body):
 		return  # already broken, or already hit this one
+	if Players.duel_mode and body.is_in_group("player") and int(body.get("player_id")) == owner_id:
+		return
+	if Players.duel_mode and not body.is_in_group("player"):
+		return
+	if Players.duel_mode and body.is_in_group("player") and body.has_method("try_block_projectile") \
+			and body.call("try_block_projectile", self, true):
+		return
+	if not Players.duel_mode and body.is_in_group("player") and owner_id > 0:
+		return
 	if not body.has_method("take_damage"):
 		return
 	hit_targets.append(body)

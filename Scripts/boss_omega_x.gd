@@ -31,8 +31,6 @@ const TILE := 64.0
 @export var score_value: int = 2000
 ## Phase 2 starts at this part of its HP.
 @export var phase_two_at: float = 0.5
-## Damage taken is multiplied by this while it recovers after a punch.
-@export var opening_damage_multiplier: float = 1.25
 
 @export_group("Movement")
 @export var walk_speed: float = 170.0
@@ -72,7 +70,7 @@ const TILE := 64.0
 ## How far in front of it the fist hits.
 @export var punch_reach: float = 110.0
 ## Seconds it stays open after a punch.
-@export var recover_time: float = 0.55
+@export var recover_time: float = 0.8
 
 @export_group("Safety")
 ## No state but dying lasts longer than this (seconds): it goes back to walking.
@@ -89,7 +87,7 @@ const PHASE_TINT := Color(1.25, 0.8, 1.15)
 var max_hp: int = 2100
 var hp: int = 2100
 var phase: int = 1
-## intro, walk, jump, field_charge, field, punch_windup, punch, recover,
+## intro, walk, jump, field_charge, field, punch_windup, punch,
 ## roar, dying
 var state: String = "intro"
 var state_left: float = 0.0
@@ -189,11 +187,11 @@ func _physics_process(delta: float) -> void:
 			velocity.x = facing * punch_speed
 			punch_players()
 			if state_left <= 0 or is_on_wall():
-				start_recover()
+				finish_punch()
 		"recover":
-			velocity.x = move_toward(velocity.x, 0.0, 2200.0 * delta)
+			velocity.x = move_toward(velocity.x, 0.0, 1500.0 * delta)
 			if state_left <= 0:
-				end_recover()
+				rest()
 		"roar":
 			velocity.x = move_toward(velocity.x, 0.0, 1500.0 * delta)
 			if state_left <= 0:
@@ -445,7 +443,7 @@ func start_recover() -> void:
 	set_state("recover", recover_time)
 
 
-func end_recover() -> void:
+func finish_punch() -> void:
 	if punches_left > 0 and is_on_floor():
 		var dx := absf(get_player_feet().x - global_position.x)
 		var same_floor := absf(get_player_feet().y - global_position.y) < 80.0
@@ -454,7 +452,7 @@ func end_recover() -> void:
 			start_punch()
 			return
 	punches_left = 0
-	rest()
+	start_recover()
 
 
 # ---------------------------------------------------------------------------
@@ -515,10 +513,7 @@ func get_player_landing_spot() -> Vector2:
 func take_damage(amount: int) -> void:
 	if is_dead or state in ["intro", "roar"]:
 		return
-	var damage := amount
-	if state == "recover":
-		damage = int(amount * opening_damage_multiplier)
-	hp = maxi(hp - damage, 0)
+	hp = maxi(hp - amount, 0)
 	# A big hit can't skip the phase change
 	if phase == 1:
 		hp = maxi(hp, int(max_hp * phase_two_at))

@@ -541,8 +541,8 @@ func get_solid_tile(x: int, y: int) -> Vector2i:
 func choose_spawner_cells() -> void:
 	ground_spawner_cells = []
 	air_spawner_cells = []
-	if Players.versus:
-		return  # 1 VS 1: no enemies, so no spawners (and none to move)
+	if Players.duel_mode:
+		return  # Duels have no monsters, so they need no spawners.
 	var player_x := get_spawn_cell().x  # the player starts here
 
 	for i in ground_spawner_count:
@@ -652,7 +652,7 @@ func _process(delta: float) -> void:
 ## reach (not on a spawner, not where another power-up already is).
 func spawn_power_up() -> void:
 	var run := get_tree().get_first_node_in_group("run")
-	var max_count := max_power_ups if run == null else int(run.call("get_max_power_ups"))
+	var max_count := 1 if Players.duel_mode else (max_power_ups if run == null else int(run.call("get_max_power_ups")))
 	if power_up_scene == null or power_ups.get_child_count() >= max_count:
 		return
 
@@ -663,9 +663,14 @@ func spawn_power_up() -> void:
 		taken.append(world_to_cell(other.global_position + Vector2(0, 30)))
 
 	var candidates: Array = []
+	var duel_rect := get_duel_rect() if Players.duel_mode else Rect2()
 	for cell in reachable:
 		if ground_spawner_cells.has(cell) or taken.has(cell):
 			continue
+		if Players.duel_mode:
+			var cell_x := cell_to_world(cell).x
+			if cell_x < duel_rect.position.x or cell_x > duel_rect.end.x:
+				continue
 		candidates.append(cell)
 	if candidates.is_empty():
 		return
@@ -673,7 +678,12 @@ func spawn_power_up() -> void:
 	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
 	var kinds := ["shield", "first_aid", "piercing", "blood_hunt", "explosive"]
 	var power_up := power_up_scene.instantiate() as Node2D
-	if run != null:
+	if Players.duel_mode:
+		var duel_kinds := ["shield", "piercing", "blood_hunt", "explosive"]
+		var duel_kind := "first_aid" if rng.randf() < Difficulty.duel_first_aid_chance() \
+				else str(duel_kinds[rng.randi_range(0, duel_kinds.size() - 1)])
+		power_up.set("kind", duel_kind)
+	elif run != null:
 		power_up.set("kind", run.call("pick_power_up_kind"))  # depends on the phase
 	else:
 		power_up.set("kind", kinds[rng.randi_range(0, kinds.size() - 1)])
@@ -711,6 +721,8 @@ func clear_power_ups() -> void:
 ## Seconds between power-ups: the RunManager decides (more often in later
 ## phases and endless mode), or "power_up_interval" without one.
 func get_power_up_interval() -> float:
+	if Players.duel_mode:
+		return 8.0 * Difficulty.power_up_interval()
 	if not is_inside_tree():
 		return power_up_interval
 	var run := get_tree().get_first_node_in_group("run")
@@ -1035,6 +1047,11 @@ func get_inner_rect() -> Rect2:
 	var top_left := to_global(get_grid_offset() + Vector2(TILE_SIZE, TILE_SIZE))
 	var size := Vector2((width - 2) * TILE_SIZE, (height - 3) * TILE_SIZE)
 	return Rect2(top_left, size)
+
+
+## The duel uses the same full interior arena as the normal enemy mode.
+func get_duel_rect() -> Rect2:
+	return get_inner_rect()
 
 
 ## World position of the bottom-centre of a cell (where feet go).

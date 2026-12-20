@@ -88,6 +88,21 @@ extends CharacterBody2D
 ## Where the gun barrel is, from the player's centre (when looking right).
 @export var muzzle_offset: Vector2 = Vector2(60, -19)
 
+@export_group("Duel balance")
+@export var duel_max_hp: int = 100
+@export var duel_sword_damage: int = 20
+@export var duel_sword_attack_interval: float = 1.0
+@export var duel_sword_hitbox_size: Vector2 = Vector2(64.0, 76.0)
+@export var duel_sword_hitbox_offset: float = 38.0
+@export var duel_gun_damage: int = 10
+@export var duel_gun_fire_interval: float = 0.4
+@export var duel_gun_animation_speed: float = 1.8
+@export var duel_block_max_energy: float = 2.0
+@export var duel_block_recharge_rate: float = 0.8
+@export var duel_block_recharge_delay: float = 0.6
+@export var duel_block_reach: float = 95.0
+@export var duel_sword_recovery: float = 0.35
+
 @export_group("Rewind")
 ## How many seconds back in time the shadow (and the rewind) goes.
 @export var rewind_time: float = 2.0
@@ -141,6 +156,7 @@ extends CharacterBody2D
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var sword_hitbox: Area2D = $SwordHitbox
+@onready var sword_hitbox_shape: CollisionShape2D = $SwordHitbox/CollisionShape2D
 @onready var dash_hitbox: Area2D = $DashHitbox
 @onready var dash_particles: CPUParticles2D = $DashParticles
 @onready var sword_aura: Node2D = $SwordAura
@@ -154,6 +170,13 @@ var is_hurt: bool = false  # playing the hit animation
 var is_dead: bool = false
 ## Goes up by 1 on every swing (enemies use it to react once per swing).
 var attack_count: int = 0
+var duel_sword_attack_cooldown_left: float = 0.0
+var duel_gun_cooldown_left: float = 0.0
+var sword_block_energy: float = 2.0
+var sword_block_recharge_delay_left: float = 0.0
+var sword_block_recovery_left: float = 0.0
+var is_sword_blocking: bool = false
+var duel_sword_shape_configured: bool = false
 
 # Dash
 var is_dashing: bool = false
@@ -189,8 +212,6 @@ var blood_sparkle_colors: Gradient = null
 var history: Array = []
 var clock: float = 0.0  # seconds since the game started (for the snapshots)
 var rewind_cooldown_left: float = 0.0
-## 1 VS 1: true during a round's countdown (he can't move or attack).
-var frozen: bool = false
 
 
 func _ready() -> void:
@@ -219,11 +240,6 @@ func _ready() -> void:
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.frame_changed.connect(_on_frame_changed)
 
-	# 1 VS 1: the sword and the Melee dash also hit players (layer 2)
-	if Players.versus:
-		sword_hitbox.set_collision_mask_value(2, true)
-		dash_hitbox.set_collision_mask_value(2, true)
-
 
 func _physics_process(delta: float) -> void:
 	update_pad()
@@ -231,19 +247,23 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
-	if is_dead or frozen:
+	if is_dead:
 		velocity.x = 0
 		move_and_slide()
-		if is_dead and not Players.versus:  # no revives in a duel
+		if not Players.duel_mode:
 			update_revive(delta)
-		elif frozen and is_on_floor():
-			play_action("Idle")
 		return
 
 	# Rewind: remember this moment, move the shadow, maybe go back in time
 	update_rewind(delta)
 	update_sword_aura(delta)
 	update_power_ups(delta)
+	duel_sword_attack_cooldown_left = maxf(duel_sword_attack_cooldown_left - delta, 0.0)
+	duel_gun_cooldown_left = maxf(duel_gun_cooldown_left - delta, 0.0)
+	sword_block_recovery_left = maxf(sword_block_recovery_left - delta, 0.0)
+	is_sword_blocking = Players.duel_mode and form == "Melee" and is_attacking
+	if is_sword_blocking:
+		parry_shots()
 
 	# Dash
 	dash_cooldown_left -= delta
@@ -265,7 +285,11 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= jump_cut
 
 	# Attack (not while recovering from a hit)
-	if just_pressed("attack") and not is_attacking and not is_hurt:
+	if Players.duel_mode and form == "Ranged":
+		if is_pressed("attack") and not is_attacking and not is_hurt and duel_gun_cooldown_left <= 0.0:
+			start_attack()
+	elif just_pressed("attack") and not is_attacking and not is_hurt \
+			and (not Players.duel_mode or duel_sword_attack_cooldown_left <= 0.0):
 		start_attack()
 
 	# Left / right
@@ -293,9 +317,8 @@ var pad_before: Dictionary = {}
 func update_pad() -> void:
 	pad_before = pad_now.duplicate()
 	var device := Players.pad_for(player_id)
-	var buttons: Dictionary = Players.pad_buttons[player_id]  # set in CONTROLS
-	for key in buttons:
-		pad_now[key] = device >= 0 and Input.is_joy_button_pressed(device, buttons[key])
+	for key in Players.CONTROL_ACTIONS:
+		pad_now[key] = device >= 0 and Input.is_joy_button_pressed(device, Players.gamepad_button_for(player_id, key))
 
 
 func just_pressed(action: String) -> bool:
@@ -306,6 +329,11 @@ func just_pressed(action: String) -> bool:
 func just_released(action: String) -> bool:
 	var key := Players.uses_keyboard(player_id) and Input.is_action_just_released(act(action))
 	return key or (pad_before.get(action, false) and not pad_now.get(action, false))
+
+
+func is_pressed(action: String) -> bool:
+	var key := Players.uses_keyboard(player_id) and Input.is_action_pressed(act(action))
+	return key or bool(pad_now.get(action, false))
 
 
 func move_axis() -> float:
@@ -320,9 +348,9 @@ func move_axis() -> float:
 	value = Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
 	if absf(value) > 0.3:
 		return signf(value)
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT):
+	if Input.is_joy_button_pressed(device, Players.gamepad_button_for(player_id, "move_left")):
 		return -1.0
-	if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT):
+	if Input.is_joy_button_pressed(device, Players.gamepad_button_for(player_id, "move_right")):
 		return 1.0
 	return 0.0
 
@@ -361,19 +389,64 @@ func set_facing(new_facing: int) -> void:
 	sword_hitbox.position.x = hitbox_offset * facing
 
 
+func configure_duel_combat() -> void:
+	var duel_damage_scale := Difficulty.duel_damage_multiplier()
+	max_hp = maxi(int(round(duel_max_hp * Difficulty.duel_hp_multiplier())), 1)
+	attack_damage = maxi(int(round(duel_sword_damage * duel_damage_scale)), 1)
+	ranged_damage = maxi(int(round(duel_gun_damage * duel_damage_scale)), 1)
+	hitbox_offset = duel_sword_hitbox_offset
+	slash_radius = duel_sword_hitbox_offset + duel_sword_hitbox_size.x * 0.5
+	if not duel_sword_shape_configured and sword_hitbox_shape != null \
+			and sword_hitbox_shape.shape is RectangleShape2D:
+		sword_hitbox_shape.shape = sword_hitbox_shape.shape.duplicate()
+		(sword_hitbox_shape.shape as RectangleShape2D).size = duel_sword_hitbox_size
+		duel_sword_shape_configured = true
+	set_facing(facing)
+	sword_block_energy = duel_block_max_energy
+	is_sword_blocking = false
+	duel_sword_attack_cooldown_left = 0.0
+	duel_gun_cooldown_left = 0.0
+	sword_block_recovery_left = 0.0
+	sword_block_recharge_delay_left = 0.0
+
+
+func update_sword_block(delta: float) -> void:
+	var was_blocking := is_sword_blocking
+	var wants_block := is_pressed("block")
+	var can_block := Players.duel_mode and form == "Melee" and wants_block \
+			and not is_attacking and not is_hurt and not is_dashing and not is_dead \
+			and sword_block_recovery_left <= 0.0 and sword_block_energy > 0.0
+	if can_block:
+		is_sword_blocking = true
+		sword_block_energy = maxf(sword_block_energy - delta, 0.0)
+		sword_block_recharge_delay_left = duel_block_recharge_delay
+		parry_shots()
+		if sword_block_energy <= 0.0:
+			is_sword_blocking = false
+	else:
+		is_sword_blocking = false
+		if was_blocking:
+			sword_block_recharge_delay_left = duel_block_recharge_delay
+		if not wants_block and Players.duel_mode:
+			sword_block_recharge_delay_left = maxf(sword_block_recharge_delay_left - delta, 0.0)
+			if sword_block_recharge_delay_left <= 0.0:
+				sword_block_energy = minf(sword_block_energy + duel_block_recharge_rate * delta, duel_block_max_energy)
+
+
 func _on_animation_finished() -> void:
 	if is_playing_action("Attack"):
 		is_attacking = false
+		sprite.speed_scale = 1.0
+		if Players.duel_mode and form == "Melee":
+			sword_block_recovery_left = duel_sword_recovery
 	elif is_playing_action("Hit"):
 		is_hurt = false
 	elif is_playing_action("Die"):
-		if Players.versus:
-			return  # the versus manager starts the next round
 		# Wait a moment and restart the level
 		await get_tree().create_timer(1.5, false).timeout  # waits while paused
 		if not is_inside_tree():
 			return
-		if Players.all_dead(get_tree()):
+		if Players.all_dead(get_tree()) and not Players.duel_mode:
 			get_tree().reload_current_scene()
 
 
@@ -395,6 +468,7 @@ func start_dash() -> void:
 	set_facing(dash_direction)
 
 	is_dashing = true
+	is_sword_blocking = false
 	dash_time_left = dash_time
 	afterimage_time_left = 0.0
 	if not is_on_floor():
@@ -412,7 +486,7 @@ func start_dash() -> void:
 
 	# Melee dash: hurts enemies and leaves red particles
 	dash_hit_list.clear()
-	if form == "Melee":
+	if form == "Melee" and not Players.duel_mode:
 		dash_particles.emitting = true
 
 
@@ -421,13 +495,13 @@ func update_dash(delta: float) -> void:
 	velocity = Vector2(dash_direction * dash_speed, 0)
 	move_and_slide()
 
-	if form == "Melee":
+	if form == "Melee" and not Players.duel_mode:
 		damage_dashed_enemies()
 
 	afterimage_time_left -= delta
 	if afterimage_time_left <= 0:
 		afterimage_time_left = afterimage_interval
-		if form == "Melee":
+		if form == "Melee" and not Players.duel_mode:
 			spawn_afterimage(dash_damage_color)  # red: this dash hurts
 		else:
 			spawn_afterimage(afterimage_color)
@@ -456,12 +530,16 @@ func end_dash() -> void:
 ## once per dash (dash_hit_list remembers who was already hit).
 func damage_dashed_enemies() -> void:
 	for body in dash_hitbox.get_overlapping_bodies():
-		if body == self or dash_hit_list.has(body) or not body.has_method("take_damage"):
+		if dash_hit_list.has(body) or not body.has_method("take_damage"):
 			continue
 		if not Coliseum.reaches(self, global_position, body):
 			continue  # behind a wall (not added to the list: it can still be hit)
 		dash_hit_list.append(body)
 		if body.get("is_dead"):
+			continue
+		if body is Player and (not Players.duel_mode or body.player_id == player_id):
+			continue
+		if not body is Player and Players.duel_mode:
 			continue
 		Players.last_hitter = player_id
 		Players.last_hit_melee = true
@@ -502,6 +580,14 @@ func spawn_afterimage(color: Color) -> void:
 # ---------------------------------------------------------------------------
 
 func start_attack() -> void:
+	if Players.duel_mode:
+		if form == "Melee":
+			duel_sword_attack_cooldown_left = duel_sword_attack_interval
+			sword_block_recovery_left = duel_sword_recovery
+			is_sword_blocking = false
+		else:
+			duel_gun_cooldown_left = duel_gun_fire_interval
+			sprite.speed_scale = duel_gun_animation_speed
 	is_attacking = true
 	attack_count += 1
 	play_action("Attack")
@@ -531,13 +617,14 @@ func shoot_bolt() -> void:
 	get_parent().add_child(bolt)
 	bolt.global_position = global_position + Vector2(muzzle_offset.x * facing, muzzle_offset.y)
 	bolt.set("owner_id", player_id)
-	if Players.versus:
-		# It can hit the other player (layer 2), never the one who shot it,
-		# and the other player's sword can delete it
-		(bolt as Area2D).set_collision_mask_value(2, true)
-		(bolt.get("hit_targets") as Array).append(self)
-		bolt.add_to_group("player_shots")
-	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, ranged_damage)
+	if Players.duel_mode:
+		bolt.set("collision_mask", 6)
+		bolt.add_to_group("parryable")
+		bolt.add_to_group("player_projectiles")
+	var shot_damage := ranged_damage
+	if Players.duel_mode and piercing_time_left > 0.0:
+		shot_damage *= 2
+	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, shot_damage)
 	Audio.play("bolt_shoot")
 	if piercing_time_left > 0:
 		bolt.set("max_hits", 999)  # Piercing shots: goes through every enemy
@@ -610,6 +697,10 @@ func hit_enemies() -> void:
 	for body in sword_hitbox.get_overlapping_bodies():
 		if body == self:
 			continue
+		if body is Player and (not Players.duel_mode or body.player_id == player_id):
+			continue
+		if not body is Player and Players.duel_mode:
+			continue
 		# Any living enemy with a take_damage(amount) function gets hit
 		if body.has_method("take_damage") and not body.get("is_dead") \
 				and Coliseum.reaches(self, global_position, body):
@@ -619,27 +710,42 @@ func hit_enemies() -> void:
 			blood_hunt_lifesteal(attack_damage)
 			explosive_hit(body, attack_damage)
 			Audio.play("sword_hit")  # limited in Audio, so many hits = one clang
-	parry_shots()
+	if not Players.duel_mode:
+		parry_shots()
 
 
 ## Enemy shots that can be hit back with the sword (the Rail Sniper's slug):
 ## the swing sends the ones close to the sword back at the enemies.
-## 1 VS 1: the swing also deletes the other player's bolts close to the sword.
 func parry_shots() -> void:
 	for shot in get_tree().get_nodes_in_group("parryable"):
-		if shot.global_position.distance_to(sword_hitbox.global_position) <= parry_reach:
-			shot.call("parry", self)
-	if not Players.versus:
-		return
-	var deleted := false
-	for shot in get_tree().get_nodes_in_group("player_shots"):
-		if shot.get("owner_id") == player_id or shot.is_queued_for_deletion():
-			continue
-		if shot.global_position.distance_to(sword_hitbox.global_position) <= parry_reach:
-			shot.call("explode")
-			deleted = true
-	if deleted:
-		Audio.play("sword_hit")
+		if not Players.duel_mode:
+			if shot.has_method("parry") and shot.global_position.distance_to(sword_hitbox.global_position) <= parry_reach:
+				shot.call("parry", self)
+		elif shot.global_position.distance_to(sword_hitbox.global_position) <= duel_block_reach:
+			try_block_projectile(shot)
+
+
+func try_block_projectile(projectile: Node2D, on_contact: bool = false) -> bool:
+	if not is_instance_valid(projectile) or not projectile.has_method("parry"):
+		return false
+	if not is_sword_blocking:
+		if not Players.duel_mode or form != "Melee" or not is_pressed("block") \
+				or is_attacking or is_hurt or is_dashing or is_dead \
+				or sword_block_recovery_left > 0.0 or sword_block_energy <= 0.0:
+			return false
+		is_sword_blocking = true
+	if projectile.is_in_group("player_projectiles") and int(projectile.get("owner_id")) == player_id:
+		return false
+	# Apply the front-facing check to both proximity checks and collision
+	# callbacks; otherwise a projectile arriving from behind could be reflected
+	# only because its collision signal bypassed the directional check.
+	var relative_x := projectile.global_position.x - global_position.x
+	if relative_x * facing < 0.0:
+		return false
+	if not on_contact and projectile.global_position.distance_to(sword_hitbox.global_position) > duel_block_reach:
+		return false
+	projectile.call("parry", self)
+	return true
 
 
 # ---------------------------------------------------------------------------
@@ -649,6 +755,16 @@ func parry_shots() -> void:
 func take_damage(amount: int) -> void:
 	if is_dead:
 		return
+	# Phase difficulty scales incoming damage during the monster run only.
+	# Duel mode reuses the RunManager node (and its phase_index), but its
+	# players must receive the configured duel weapon damage unchanged.
+	var run := get_tree().get_first_node_in_group("run")
+	if not Players.duel_mode and run != null and run.has_method("get_early_phase_incoming_damage_multiplier"):
+		amount = int(ceil(float(amount) * run.call("get_early_phase_incoming_damage_multiplier")))
+	# Keep the enemy-mode difficulty scaling from the updated difficulty system.
+	# Duels use their own health and outgoing-damage scaling instead.
+	if not Players.duel_mode:
+		amount = maxi(1, roundi(amount * Difficulty.damage_taken()))
 	if is_invulnerable():
 		return  # dashed through the attack (or just finished dashing)
 	if shield_grace_left > 0:
@@ -656,8 +772,6 @@ func take_damage(amount: int) -> void:
 	if shield_hits > 0:
 		block_with_shield()
 		return
-	var multiplier := Players.VERSUS_DAMAGE if Players.versus else Difficulty.damage_taken()
-	amount = maxi(1, roundi(amount * multiplier))
 	hp = maxi(hp - amount, 0)
 	update_hp_bar()
 
@@ -759,38 +873,6 @@ func revive() -> void:
 	play_action("Idle")
 	Audio.play("powerup")
 	spawn_hit_flash(sprite.global_position, Color(0.4, 1.0, 0.5, 0.8))
-	clear_rewind_history()
-	update_hp_bar()
-
-
-## 1 VS 1: a new round. Full HP, sword in hand, no buffs, standing at "where"
-## looking towards "face".
-func reset_for_round(where: Vector2, face: int) -> void:
-	if is_dashing:
-		end_dash()
-	is_dead = false
-	revive_progress = 0.0
-	revive_label.visible = false
-	is_attacking = false
-	is_hurt = false
-	grace_time_left = 0.0
-	dash_cooldown_left = 0.0
-	can_air_dash = true
-	shield_hits = 0
-	shield_grace_left = 0.0
-	piercing_time_left = 0.0
-	blood_hunt_time_left = 0.0
-	explosive_time_left = 0.0
-	rewind_cooldown_left = 0.0
-	form = "Melee"
-	global_position = where
-	velocity = Vector2.ZERO
-	hp = max_hp
-	sprite.modulate = Color.WHITE
-	sprite.scale = Vector2.ONE
-	sword_aura.visible = true
-	set_facing(face)
-	play_action("Idle")
 	clear_rewind_history()
 	update_hp_bar()
 
@@ -947,9 +1029,10 @@ func apply_power_up(kind: String) -> void:
 	Audio.play("powerup")
 	match kind:
 		"shield":
-			shield_hits = shield_max_hits
+			shield_hits = 1 if Players.duel_mode else shield_max_hits
 		"first_aid":
-			heal(int(max_hp * first_aid_heal))  # heal() never goes above max HP
+			var heal_amount := int(max_hp * first_aid_heal)
+			heal(heal_amount)  # heal() never goes above max HP
 			spawn_hit_flash(sprite.global_position, Color(0.4, 1.0, 0.5, 0.8))
 		"piercing":
 			piercing_time_left = buff_duration
@@ -978,12 +1061,18 @@ func update_power_ups(delta: float) -> void:
 	# the damage happens on one of its frames, so the hits come faster too)
 	if blood_hunt_time_left > 0 and form == "Melee" and is_playing_action("Attack"):
 		sprite.speed_scale = blood_hunt_attack_speed
+	elif Players.duel_mode and form == "Ranged" and is_attacking:
+		sprite.speed_scale = duel_gun_animation_speed
 	else:
 		sprite.speed_scale = 1.0
 
 	# Blood hunt turns the sword aura red
 	var glow := sword_aura.get_node("Glow") as Sprite2D
 	var sparkles := sword_aura.get_node("Sparkles") as CPUParticles2D
+	if Players.duel_mode and form == "Melee" and is_sword_blocking:
+		sword_aura.modulate = Color(1.0, 0.78, 0.32, 0.8 + sin(clock * 10.0) * 0.2)
+	else:
+		sword_aura.modulate = Color(1.0, 1.0, 1.0, 0.75 + sin(clock * 8.0) * 0.25)
 	if blood_hunt_time_left > 0:
 		glow.modulate = blood_hunt_color
 		sparkles.color_ramp = blood_sparkle_colors
@@ -1008,7 +1097,8 @@ func block_with_shield() -> void:
 ## Blood hunt: heals part of the melee damage he just did.
 func blood_hunt_lifesteal(damage_done: int) -> void:
 	if blood_hunt_time_left > 0:
-		heal(int(damage_done * blood_hunt_heal))
+		var heal_amount := maxi(int(damage_done * blood_hunt_heal), 1) if Players.duel_mode else int(damage_done * blood_hunt_heal)
+		heal(heal_amount)
 
 
 ## Explosive hits: when an attack hits "target", it explodes. Every other
@@ -1016,6 +1106,17 @@ func blood_hunt_lifesteal(damage_done: int) -> void:
 ## sword, the dash and the bolt (through its "shooter").
 func explosive_hit(target: Node2D, damage: int) -> void:
 	if explosive_time_left <= 0 or not is_instance_valid(target):
+		return
+	if Players.duel_mode:
+		if target is Player and target != self and not target.is_dead:
+			target.take_damage(maxi(int(damage * explosive_damage_fraction), 1))
+		Audio.play("explosion")
+		if rewind_explosion_scene != null:
+			var duel_effect := rewind_explosion_scene.instantiate() as Node2D
+			duel_effect.set("radius", explosive_radius)
+			duel_effect.modulate = explosive_color
+			get_parent().add_child(duel_effect)
+			duel_effect.global_position = target.global_position
 		return
 	var centre := target.global_position
 	if target.has_method("get_body_centre"):
@@ -1025,8 +1126,6 @@ func explosive_hit(target: Node2D, damage: int) -> void:
 	# Ground enemies are in "enemies", flying ones (and bosses) in "flying_enemies"
 	var others := get_tree().get_nodes_in_group("enemies")
 	others.append_array(get_tree().get_nodes_in_group("flying_enemies"))
-	if Players.versus:
-		others.append_array(Players.opponents_of(self))
 	for enemy in others:
 		if enemy == target or not enemy.visible or enemy.get("is_dead"):
 			continue  # pooled enemies are hidden
@@ -1085,8 +1184,6 @@ func rewind_explosion(centre: Vector2) -> void:
 	# Ground enemies are in the "enemies" group, flying ones in "flying_enemies"
 	var targets := get_tree().get_nodes_in_group("enemies")
 	targets.append_array(get_tree().get_nodes_in_group("flying_enemies"))
-	if Players.versus:
-		targets.append_array(Players.opponents_of(self))
 	for enemy in targets:
 		# Enemies waiting in a spawner's pool are hidden: skip them
 		if not enemy.visible or not enemy.has_method("take_damage"):

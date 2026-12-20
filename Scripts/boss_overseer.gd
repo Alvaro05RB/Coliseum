@@ -7,8 +7,6 @@ extends CharacterBody2D
 ##   barrage  - long charge, then a fan of plasma bolts aimed at the player
 ##   beams    - a red warning line where the player is, then a big beam
 ##   orbs     - slow homing orbs
-##   overheat - dives near the floor, smoking, for a few seconds: it takes
-##              extra damage and its touch doesn't hurt (the Melee window)
 ## Touching it the rest of the time hurts.
 ## Below 50% HP (phase 2) it roars, turns red and gets faster and nastier.
 ##
@@ -23,8 +21,6 @@ extends CharacterBody2D
 @export var attack_uptime: float = 0.35
 ## Never less HP than this, even if the player's damage is very low.
 @export var min_hp: int = 1500
-## Damage taken is multiplied by this while it is overheated.
-@export var overheat_damage_multiplier: float = 1.5
 @export var score_value: int = 1000
 
 @export_group("Movement")
@@ -43,12 +39,10 @@ extends CharacterBody2D
 @export var orb_damage: int = 100
 @export var contact_damage: int = 80
 ## Seconds of floating between two attacks (shorter in phase 2).
-@export var hover_time: float = 1.9
-## Seconds it stays overheated near the floor.
-@export var overheat_time: float = 3.0
+@export var hover_time: float = 2.2
 
 ## The attacks it does, in order, again and again.
-const ATTACK_CYCLE := ["barrage", "beams", "orbs", "barrage", "overheat"]
+const ATTACK_CYCLE := ["barrage", "beams", "orbs", "barrage"]
 const TINT := Color(0.85, 0.65, 1.0)          # phase 1: violet
 const ENRAGED_TINT := Color(1.0, 0.45, 0.4)   # phase 2: red
 
@@ -60,13 +54,12 @@ const ENRAGED_TINT := Color(1.0, 0.45, 0.4)   # phase 2: red
 var max_hp: int = 3000
 var hp: int = 3000
 var phase: int = 1
-## What it is doing: intro, hover, barrage, beams, orbs, overheat, dying
+## What it is doing: intro, hover, barrage, beams, orbs, dying
 var state: String = "intro"
 var state_time_left: float = 0.0
 var attack_index: int = 0
 var is_dead: bool = false  # the player's attacks check this
 var contact_cooldown: float = 0.0
-var slammed: bool = false
 var time_alive: float = 0.0
 var muzzle_offset: Vector2 = Vector2.ZERO
 
@@ -141,8 +134,6 @@ func _physics_process(delta: float) -> void:
 			float_towards(get_hover_target(), delta)
 			if state_time_left <= 0:
 				start_next_attack()
-		"overheat":
-			update_overheat(delta)
 		_:
 			# Attacking: it moves slowly so the attacks are readable
 			float_towards(get_hover_target(), delta * 0.3)
@@ -183,9 +174,9 @@ func face_player() -> void:
 	muzzle.position = Vector2(absf(muzzle_offset.x) * dir, muzzle_offset.y)
 
 
-## Touching it hurts (except while it is overheated near the floor).
+## Touching it hurts.
 func check_contact_damage() -> void:
-	if state == "overheat" or contact_cooldown > 0:
+	if contact_cooldown > 0:
 		return
 	for target in Players.alive(get_tree()):
 		if global_position.distance_to(target.global_position) < 75 \
@@ -219,8 +210,6 @@ func start_next_attack() -> void:
 		"orbs":
 			state = "orbs"
 			attack_orbs()
-		"overheat":
-			start_overheat()
 
 
 func _on_frame_changed() -> void:
@@ -304,70 +293,19 @@ func spawn_beam(x: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Overheat (the opening for the player)
-# ---------------------------------------------------------------------------
-
-func start_overheat() -> void:
-	state = "overheat"
-	state_time_left = overheat_time + 1.2  # +1.2 s to get down there
-	slammed = false
-	smoke.emitting = true
-	sprite.play("idle")
-
-
-## Goes down near the floor, smokes and flashes orange, then goes back up.
-func update_overheat(delta: float) -> void:
-	var floor_y := global_position.y
-	if coliseum != null:
-		floor_y = coliseum.get_inner_rect().end.y - 110.0
-	var target := Vector2(global_position.x, floor_y)
-	velocity = velocity.lerp((target - global_position).limit_length(fly_speed * 2.5), 4.0 * delta)
-
-	if not slammed and absf(global_position.y - floor_y) < 20.0:
-		slammed = true
-		Audio.play("boss_slam")
-	# Orange flashing while it is weak
-	var flash := 0.5 + 0.5 * sin(time_alive * 12.0)
-	sprite.self_modulate = Color(1.0, 0.7 + 0.3 * flash, 0.4 + 0.6 * flash)
-
-	# IMPOSSIBLE: Meltdown, it glows white just before venting a ring of bolts
-	if Difficulty.is_impossible() and state_time_left < 0.45:
-		sprite.self_modulate = Color(1.6, 1.6, 1.6)
-
-	if state_time_left <= 0:
-		smoke.emitting = false
-		sprite.self_modulate = Color.WHITE
-		if Difficulty.is_impossible():
-			vent_meltdown_ring()
-		start_hover()
-
-
-## IMPOSSIBLE: a ring of 12 bolts when an overheat ends (step back from it).
-func vent_meltdown_ring() -> void:
-	Audio.play("plasma_shot")
-	var offset := randf() * TAU
-	for i in 12:
-		spawn_bolt(Vector2.from_angle(offset + TAU * i / 12.0), bolt_speed * 0.8, bolt_damage, false)
-
-
-# ---------------------------------------------------------------------------
 # Health
 # ---------------------------------------------------------------------------
 
 func take_damage(amount: int) -> void:
 	if is_dead or state == "intro":
 		return
-	var damage := amount
-	if state == "overheat":
-		damage = int(amount * overheat_damage_multiplier)
-	hp = maxi(hp - damage, 0)
+	hp = maxi(hp - amount, 0)
 	update_boss_bar()
 	Audio.play("enemy_hit")
 
-	# Quick white flash (only when not already flashing orange)
-	if state != "overheat":
-		sprite.self_modulate = Color(2.0, 2.0, 2.0)
-		create_tween().tween_property(sprite, "self_modulate", Color.WHITE, 0.15)
+	# Quick white flash.
+	sprite.self_modulate = Color(2.0, 2.0, 2.0)
+	create_tween().tween_property(sprite, "self_modulate", Color.WHITE, 0.15)
 
 	if phase == 1 and hp <= max_hp * 0.5:
 		enter_phase_two()

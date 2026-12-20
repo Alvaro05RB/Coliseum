@@ -1,4 +1,4 @@
-[gd_resource type="TileSet" format=3 uid="uid://crq0dwgu14jr2"]
+[gd_resource type="TileSet" format=3 uid="uid://rp0bngub56jk"]
 
 [ext_resource type="Texture2D" uid="uid://34tpakrl60o6" path="res://Sprites/coliseum_tiles.png" id="1_tiles"]
 [ext_resource type="Texture2D" uid="uid://cqlkhy3wyyk4t" path="res://Sprites/coliseum_tiles_ember.png" id="2_ember"]

@@ -2,18 +2,21 @@
 
 [ext_resource type="Texture2D" uid="uid://3o54njx61r7p" path="res://Sprites/Player.png" id="1_ebmjs"]
 [ext_resource type="PackedScene" path="res://Scenes/coliseum.tscn" id="2_coliseum"]
-[ext_resource type="Script" path="res://Scripts/player.gd" id="3_player"]
+[ext_resource type="Script" uid="uid://chfwnkcopk4k8" path="res://Scripts/player.gd" id="3_player"]
 [ext_resource type="PackedScene" path="res://Scenes/player_bolt.tscn" id="4_bolt"]
-[ext_resource type="Script" path="res://Scripts/run_manager.gd" id="5_run"]
-[ext_resource type="Texture2D" path="res://Sprites/power_ups.png" id="6_icons"]
-[ext_resource type="Script" path="res://Scripts/coop_manager.gd" id="7_coop"]
-[ext_resource type="Script" path="res://Scripts/coop_camera.gd" id="8_cam"]
-[ext_resource type="Script" path="res://Scripts/wave_phase.gd" id="14_wavephase"]
+[ext_resource type="Script" uid="uid://bjfq2t8ne70kc" path="res://Scripts/run_manager.gd" id="5_run"]
+[ext_resource type="Texture2D" uid="uid://dog1xv7f3wlcu" path="res://Sprites/power_ups.png" id="6_icons"]
+[ext_resource type="Script" uid="uid://bq017i8jyavhi" path="res://Scripts/coop_manager.gd" id="7_coop"]
+[ext_resource type="Script" uid="uid://i3bo32qho8i7" path="res://Scripts/coop_camera.gd" id="8_cam"]
 [ext_resource type="Resource" path="res://Phases/phase_1.tres" id="9_phase1"]
 [ext_resource type="Resource" path="res://Phases/phase_2.tres" id="10_phase2"]
 [ext_resource type="Resource" path="res://Phases/phase_3.tres" id="11_phase3"]
 [ext_resource type="Resource" path="res://Phases/phase_4.tres" id="12_phase4"]
 [ext_resource type="Resource" path="res://Phases/phase_5.tres" id="13_phase5"]
+[ext_resource type="Script" uid="uid://dj5jqwas2i2eb" path="res://Scripts/wave_phase.gd" id="14_wavephase"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_e2o6t"]
 atlas = ExtResource("1_ebmjs")
@@ -47,6 +50,14 @@ region = Rect2(1152, 384, 192, 192)
 atlas = ExtResource("1_ebmjs")
 region = Rect2(1344, 384, 192, 192)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_i2p71"]
+atlas = ExtResource("1_ebmjs")
+region = Rect2(0, 192, 192, 192)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xa8c5"]
+atlas = ExtResource("1_ebmjs")
+region = Rect2(192, 192, 192, 192)
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_hve3p"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(0, 576, 192, 192)
@@ -78,6 +89,10 @@ region = Rect2(1152, 576, 192, 192)
 [sub_resource type="AtlasTexture" id="AtlasTexture_e8heu"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(1344, 576, 192, 192)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_36jdj"]
+atlas = ExtResource("1_ebmjs")
+region = Rect2(768, 192, 192, 192)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_rvswv"]
 atlas = ExtResource("1_ebmjs")
@@ -111,14 +126,6 @@ region = Rect2(1152, 0, 192, 192)
 atlas = ExtResource("1_ebmjs")
 region = Rect2(1344, 0, 192, 192)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_i2p71"]
-atlas = ExtResource("1_ebmjs")
-region = Rect2(0, 192, 192, 192)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_xa8c5"]
-atlas = ExtResource("1_ebmjs")
-region = Rect2(192, 192, 192, 192)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_5b14r"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(384, 192, 192, 192)
@@ -126,10 +133,6 @@ region = Rect2(384, 192, 192, 192)
 [sub_resource type="AtlasTexture" id="AtlasTexture_bnpwn"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(576, 192, 192, 192)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_36jdj"]
-atlas = ExtResource("1_ebmjs")
-region = Rect2(768, 192, 192, 192)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_xfvwf"]
 atlas = ExtResource("1_ebmjs")
@@ -175,6 +178,14 @@ region = Rect2(1152, 1152, 192, 192)
 atlas = ExtResource("1_ebmjs")
 region = Rect2(1344, 1152, 192, 192)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_vuohh"]
+atlas = ExtResource("1_ebmjs")
+region = Rect2(0, 960, 192, 192)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3gvs5"]
+atlas = ExtResource("1_ebmjs")
+region = Rect2(192, 960, 192, 192)
+
 [sub_resource type="AtlasTexture" id="AtlasTexture_eu6ph"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(0, 1344, 192, 192)
@@ -206,6 +217,10 @@ region = Rect2(1152, 1344, 192, 192)
 [sub_resource type="AtlasTexture" id="AtlasTexture_87ddb"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(1344, 1344, 192, 192)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_du4n2"]
+atlas = ExtResource("1_ebmjs")
+region = Rect2(768, 960, 192, 192)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_mljfx"]
 atlas = ExtResource("1_ebmjs")
@@ -239,14 +254,6 @@ region = Rect2(1152, 768, 192, 192)
 atlas = ExtResource("1_ebmjs")
 region = Rect2(1344, 768, 192, 192)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_vuohh"]
-atlas = ExtResource("1_ebmjs")
-region = Rect2(0, 960, 192, 192)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_3gvs5"]
-atlas = ExtResource("1_ebmjs")
-region = Rect2(192, 960, 192, 192)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_mc3al"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(384, 960, 192, 192)
@@ -254,10 +261,6 @@ region = Rect2(384, 960, 192, 192)
 [sub_resource type="AtlasTexture" id="AtlasTexture_bqa6y"]
 atlas = ExtResource("1_ebmjs")
 region = Rect2(576, 960, 192, 192)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_du4n2"]
-atlas = ExtResource("1_ebmjs")
-region = Rect2(768, 960, 192, 192)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_ra4rb"]
 atlas = ExtResource("1_ebmjs")
@@ -304,6 +307,17 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_i2p71")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xa8c5")
+}],
+"loop": 1,
+"name": &"Melee_Dash",
+"speed": 14.0
+}, {
+"frames": [{
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_hve3p")
 }, {
 "duration": 1.0,
@@ -333,6 +347,28 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_36jdj")
+}],
+"loop": 1,
+"name": &"Melee_Fall",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hve3p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mfdv2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hve3p")
+}],
+"loop": 0,
+"name": &"Melee_Hit",
+"speed": 12.0
+}, {
+"frames": [{
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_rvswv")
 }, {
 "duration": 1.0,
@@ -358,6 +394,14 @@ animations = [{
 }],
 "loop": 1,
 "name": &"Melee_Idle",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i2p71")
+}],
+"loop": 1,
+"name": &"Melee_Jump",
 "speed": 10.0
 }, {
 "frames": [{
@@ -420,6 +464,17 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
+"texture": SubResource("AtlasTexture_vuohh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3gvs5")
+}],
+"loop": 1,
+"name": &"Ranged_Dash",
+"speed": 14.0
+}, {
+"frames": [{
+"duration": 1.0,
 "texture": SubResource("AtlasTexture_eu6ph")
 }, {
 "duration": 1.0,
@@ -446,6 +501,28 @@ animations = [{
 "loop": 0,
 "name": &"Ranged_Die",
 "speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_du4n2")
+}],
+"loop": 1,
+"name": &"Ranged_Fall",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eu6ph")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_edr7y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eu6ph")
+}],
+"loop": 0,
+"name": &"Ranged_Hit",
+"speed": 12.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -479,6 +556,14 @@ animations = [{
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_vuohh")
+}],
+"loop": 1,
+"name": &"Ranged_Jump",
+"speed": 10.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vuohh")
 }, {
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_3gvs5")
@@ -504,126 +589,13 @@ animations = [{
 "loop": 0,
 "name": &"Ranged_Run",
 "speed": 10.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_i2p71")
-}],
-"loop": 1,
-"name": &"Melee_Jump",
-"speed": 10.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_36jdj")
-}],
-"loop": 1,
-"name": &"Melee_Fall",
-"speed": 10.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_hve3p")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_mfdv2")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_hve3p")
-}],
-"loop": false,
-"name": &"Melee_Hit",
-"speed": 12.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_eu6ph")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_edr7y")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_eu6ph")
-}],
-"loop": false,
-"name": &"Ranged_Hit",
-"speed": 12.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_vuohh")
-}],
-"loop": true,
-"name": &"Ranged_Jump",
-"speed": 10.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_du4n2")
-}],
-"loop": true,
-"name": &"Ranged_Fall",
-"speed": 10.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_i2p71")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_xa8c5")
-}],
-"loop": true,
-"name": &"Melee_Dash",
-"speed": 14.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_vuohh")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_3gvs5")
-}],
-"loop": true,
-"name": &"Ranged_Dash",
-"speed": 14.0
 }]
-
-[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_hdkt6"]
-radius = 16.0
-height = 104.0
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_sword"]
-size = Vector2(140, 120)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
-bg_color = Color(0.07, 0.03, 0.1, 0.55)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.45, 0.25, 0.6, 0.75)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
-bg_color = Color(0.3, 0.08, 0.45, 0.75)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
-blend_mode = 1
 
 [sub_resource type="Gradient" id="Gradient_glow"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
 gradient = SubResource("Gradient_glow")
-width = 64
-height = 64
 fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.5, 0)
@@ -634,11 +606,18 @@ colors = PackedColorArray(1, 0.85, 1, 1, 0.6, 0.3, 1, 0)
 [sub_resource type="Gradient" id="Gradient_tether"]
 colors = PackedColorArray(0.8, 0.55, 1, 0.9, 0.6, 0.35, 1, 0.15)
 
-[sub_resource type="Gradient" id="Gradient_dash_red"]
-colors = PackedColorArray(1, 0.85, 0.7, 1, 1, 0.15, 0.1, 0)
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_hdkt6"]
+radius = 16.0
+height = 104.0
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sword"]
+size = Vector2(140, 120)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_dash"]
 size = Vector2(70, 100)
+
+[sub_resource type="Gradient" id="Gradient_dash_red"]
+colors = PackedColorArray(1, 0.85, 0.7, 1, 1, 0.15, 0.1, 0)
 
 [sub_resource type="Gradient" id="Gradient_aura_sparkles"]
 colors = PackedColorArray(0.85, 0.97, 1, 1, 0.2, 0.55, 1, 0)
@@ -662,22 +641,20 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.5, 0)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buff_bg"]
-bg_color = Color(0.05, 0.03, 0.1, 0.6)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.07, 0.03, 0.1, 0.55)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.25, 0.6, 0.75)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_piercing_fill"]
-bg_color = Color(0.25, 0.8, 1, 0.8)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blood_fill"]
-bg_color = Color(0.85, 0.12, 0.18, 0.8)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0.3, 0.08, 0.45, 0.75)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -687,20 +664,8 @@ corner_radius_bottom_left = 3
 atlas = ExtResource("6_icons")
 region = Rect2(0, 0, 64, 64)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_icon_piercing"]
-atlas = ExtResource("6_icons")
-region = Rect2(128, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_icon_blood"]
-atlas = ExtResource("6_icons")
-region = Rect2(192, 0, 64, 64)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_icon_explosive"]
-atlas = ExtResource("6_icons")
-region = Rect2(256, 0, 64, 64)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_explosive_fill"]
-bg_color = Color(1, 0.55, 0.15, 0.85)
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_buff_bg"]
+bg_color = Color(0.05, 0.03, 0.1, 0.6)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -708,6 +673,39 @@ corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_shield_fill"]
 bg_color = Color(0.3, 0.6, 1, 0.85)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_piercing"]
+atlas = ExtResource("6_icons")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_piercing_fill"]
+bg_color = Color(0.25, 0.8, 1, 0.8)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_blood"]
+atlas = ExtResource("6_icons")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_blood_fill"]
+bg_color = Color(0.85, 0.12, 0.18, 0.8)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_icon_explosive"]
+atlas = ExtResource("6_icons")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_explosive_fill"]
+bg_color = Color(1, 0.55, 0.15, 0.85)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_right = 3
@@ -734,28 +732,25 @@ corner_radius_bottom_left = 3
 
 [node name="Game" type="Node2D" unique_id=555444195]
 
-[node name="Coliseum" parent="." instance=ExtResource("2_coliseum")]
-player = NodePath("../Player")
+[node name="Coliseum" parent="." unique_id=1224604635 instance=ExtResource("2_coliseum")]
 
-[node name="RewindShadow" type="AnimatedSprite2D" parent="."]
-material = SubResource("CanvasItemMaterial_add")
+[node name="RewindShadow" type="AnimatedSprite2D" parent="." unique_id=1248349429]
 modulate = Color(0.75, 0.5, 1.2, 0.7)
+material = SubResource("CanvasItemMaterial_add")
 sprite_frames = SubResource("SpriteFrames_0yqnl")
 animation = &"Melee_Idle"
 
-
-[node name="Glow" type="Sprite2D" parent="RewindShadow"]
-show_behind_parent = true
+[node name="Glow" type="Sprite2D" parent="RewindShadow" unique_id=800740637]
 modulate = Color(0.7, 0.4, 1, 0.8)
+show_behind_parent = true
 material = SubResource("CanvasItemMaterial_add")
 scale = Vector2(1.6, 2.4)
 texture = SubResource("GradientTexture2D_glow")
 
-[node name="Sparkles" type="CPUParticles2D" parent="RewindShadow"]
+[node name="Sparkles" type="CPUParticles2D" parent="RewindShadow" unique_id=1877104793]
 material = SubResource("CanvasItemMaterial_add")
 amount = 18
 lifetime = 0.9
-local_coords = false
 emission_shape = 3
 emission_rect_extents = Vector2(22, 45)
 direction = Vector2(0, -1)
@@ -767,38 +762,35 @@ scale_amount_min = 2.0
 scale_amount_max = 3.5
 color_ramp = SubResource("Gradient_sparkles")
 
-[node name="RewindTether" type="Line2D" parent="."]
+[node name="RewindTether" type="Line2D" parent="." unique_id=1968602841]
 material = SubResource("CanvasItemMaterial_add")
 width = 3.0
 gradient = SubResource("Gradient_tether")
 begin_cap_mode = 2
 end_cap_mode = 2
 
-[node name="Dot1" type="Sprite2D" parent="RewindTether"]
+[node name="Dot1" type="Sprite2D" parent="RewindTether" unique_id=1639696593]
 modulate = Color(0.85, 0.6, 1, 1)
 scale = Vector2(0.3, 0.3)
 texture = SubResource("GradientTexture2D_glow")
 
-[node name="Dot2" type="Sprite2D" parent="RewindTether"]
+[node name="Dot2" type="Sprite2D" parent="RewindTether" unique_id=1801545906]
 modulate = Color(0.85, 0.6, 1, 1)
 scale = Vector2(0.3, 0.3)
 texture = SubResource("GradientTexture2D_glow")
 
-[node name="Dot3" type="Sprite2D" parent="RewindTether"]
+[node name="Dot3" type="Sprite2D" parent="RewindTether" unique_id=491446963]
 modulate = Color(0.85, 0.6, 1, 1)
 scale = Vector2(0.3, 0.3)
 texture = SubResource("GradientTexture2D_glow")
 
-[node name="Coop" type="Node" parent="."]
+[node name="Coop" type="Node" parent="." unique_id=152465822]
 script = ExtResource("7_coop")
 
 [node name="Player" type="CharacterBody2D" parent="." unique_id=963685317]
-collision_layer = 2
 position = Vector2(0, -64)
+collision_layer = 2
 script = ExtResource("3_player")
-hp_bar = NodePath("../HUD/HPBar")
-rewind_shadow = NodePath("../RewindShadow")
-rewind_tether = NodePath("../RewindTether")
 ranged_projectile_scene = ExtResource("4_bolt")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Player" unique_id=926355775]
@@ -809,34 +801,30 @@ animation = &"Melee_Idle"
 position = Vector2(-1, 8)
 shape = SubResource("CapsuleShape2D_hdkt6")
 
-[node name="CoopCamera" type="Camera2D" parent="."]
-script = ExtResource("8_cam")
-
-[node name="SwordHitbox" type="Area2D" parent="Player"]
+[node name="SwordHitbox" type="Area2D" parent="Player" unique_id=846747330]
+position = Vector2(75, 0)
 collision_layer = 0
 collision_mask = 4
-position = Vector2(75, 0)
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/SwordHitbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/SwordHitbox" unique_id=1075761073]
 shape = SubResource("RectangleShape2D_sword")
 
-[node name="DashHitbox" type="Area2D" parent="Player"]
+[node name="DashHitbox" type="Area2D" parent="Player" unique_id=1700738720]
+position = Vector2(0, 8)
 collision_layer = 0
 collision_mask = 4
-position = Vector2(0, 8)
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/DashHitbox"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/DashHitbox" unique_id=1272872288]
 shape = SubResource("RectangleShape2D_dash")
 
-[node name="DashParticles" type="CPUParticles2D" parent="Player"]
+[node name="DashParticles" type="CPUParticles2D" parent="Player" unique_id=1586989972]
 material = SubResource("CanvasItemMaterial_add")
 position = Vector2(0, 8)
 emitting = false
 amount = 40
 lifetime = 0.5
-local_coords = false
 emission_shape = 3
 emission_rect_extents = Vector2(18, 45)
 direction = Vector2(0, -1)
@@ -848,20 +836,19 @@ scale_amount_min = 2.0
 scale_amount_max = 4.0
 color_ramp = SubResource("Gradient_dash_red")
 
-[node name="SwordAura" type="Node2D" parent="Player"]
+[node name="SwordAura" type="Node2D" parent="Player" unique_id=1236070600]
 position = Vector2(16, 40)
 
-[node name="Glow" type="Sprite2D" parent="Player/SwordAura"]
+[node name="Glow" type="Sprite2D" parent="Player/SwordAura" unique_id=1135106685]
 modulate = Color(0.3, 0.65, 1, 0.55)
 material = SubResource("CanvasItemMaterial_add")
 scale = Vector2(1.7, 0.8)
 texture = SubResource("GradientTexture2D_glow")
 
-[node name="Sparkles" type="CPUParticles2D" parent="Player/SwordAura"]
+[node name="Sparkles" type="CPUParticles2D" parent="Player/SwordAura" unique_id=1803983843]
 material = SubResource("CanvasItemMaterial_add")
 amount = 20
 lifetime = 0.6
-local_coords = false
 emission_shape = 3
 emission_rect_extents = Vector2(34, 10)
 direction = Vector2(0, -1)
@@ -873,7 +860,7 @@ scale_amount_min = 1.5
 scale_amount_max = 3.0
 color_ramp = SubResource("Gradient_aura_sparkles")
 
-[node name="SlashArc" type="Line2D" parent="Player"]
+[node name="SlashArc" type="Line2D" parent="Player" unique_id=684924450]
 visible = false
 material = SubResource("CanvasItemMaterial_add")
 width = 22.0
@@ -882,7 +869,7 @@ gradient = SubResource("Gradient_slash")
 begin_cap_mode = 2
 end_cap_mode = 2
 
-[node name="ShieldBubble" type="Sprite2D" parent="Player"]
+[node name="ShieldBubble" type="Sprite2D" parent="Player" unique_id=1924778829]
 visible = false
 modulate = Color(0.4, 0.7, 1, 0.9)
 material = SubResource("CanvasItemMaterial_add")
@@ -890,9 +877,12 @@ position = Vector2(0, 4)
 scale = Vector2(1.15, 1.25)
 texture = SubResource("GradientTexture2D_shield")
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="CoopCamera" type="Camera2D" parent="." unique_id=1872194203]
+script = ExtResource("8_cam")
 
-[node name="HPLabel" type="Label" parent="HUD"]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=959381299]
+
+[node name="HPLabel" type="Label" parent="HUD" unique_id=1870748706]
 offset_left = 20.0
 offset_top = 14.0
 offset_right = 60.0
@@ -901,7 +891,7 @@ theme_override_colors/font_color = Color(0.6, 0.4, 0.8, 0.85)
 theme_override_font_sizes/font_size = 18
 text = "HP"
 
-[node name="HPBar" type="ProgressBar" parent="HUD"]
+[node name="HPBar" type="ProgressBar" parent="HUD" unique_id=557054650]
 offset_left = 56.0
 offset_top = 16.0
 offset_right = 336.0
@@ -911,7 +901,7 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
 value = 100.0
 show_percentage = false
 
-[node name="ScoreLabel" type="Label" parent="HUD"]
+[node name="ScoreLabel" type="Label" parent="HUD" unique_id=223417634]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -928,7 +918,7 @@ theme_override_font_sizes/font_size = 24
 text = "SCORE  0"
 horizontal_alignment = 2
 
-[node name="TimeLabel" type="Label" parent="HUD"]
+[node name="TimeLabel" type="Label" parent="HUD" unique_id=1586868467]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -944,7 +934,7 @@ theme_override_font_sizes/font_size = 20
 text = "00:00.0"
 horizontal_alignment = 2
 
-[node name="BestLabel" type="Label" parent="HUD"]
+[node name="BestLabel" type="Label" parent="HUD" unique_id=1715573846]
 modulate = Color(1, 1, 1, 0.55)
 anchors_preset = 1
 anchor_left = 1.0
@@ -961,35 +951,29 @@ theme_override_font_sizes/font_size = 14
 text = "BEST  0  ·  00:00.0"
 horizontal_alignment = 2
 
-[node name="RunManager" type="Node" parent="."]
-script = ExtResource("5_run")
-score_label = NodePath("../HUD/ScoreLabel")
-time_label = NodePath("../HUD/TimeLabel")
-best_label = NodePath("../HUD/BestLabel")
-boss_banner = NodePath("../HUD/BossBanner")
-phases = Array[ExtResource("14_wavephase")]([ExtResource("9_phase1"), ExtResource("10_phase2"), ExtResource("11_phase3"), ExtResource("12_phase4"), ExtResource("13_phase5")])
-
-
-[node name="Buffs" type="VBoxContainer" parent="HUD"]
+[node name="Buffs" type="VBoxContainer" parent="HUD" unique_id=383839933]
 offset_left = 56.0
 offset_top = 44.0
 offset_right = 230.0
 offset_bottom = 110.0
 theme_override_constants/separation = 4
 
-[node name="ShieldRow" type="HBoxContainer" parent="HUD/Buffs"]
+[node name="ShieldRow" type="HBoxContainer" parent="HUD/Buffs" unique_id=432016863]
 visible = false
+layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Icon" type="TextureRect" parent="HUD/Buffs/ShieldRow"]
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/ShieldRow" unique_id=2016462774]
 texture_filter = 1
 custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
 texture = SubResource("AtlasTexture_icon_shield")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="HUD/Buffs/ShieldRow"]
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/ShieldRow" unique_id=541289480]
 custom_minimum_size = Vector2(150, 10)
+layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
@@ -998,19 +982,22 @@ max_value = 2.0
 value = 2.0
 show_percentage = false
 
-[node name="PiercingRow" type="HBoxContainer" parent="HUD/Buffs"]
+[node name="PiercingRow" type="HBoxContainer" parent="HUD/Buffs" unique_id=673825956]
 visible = false
+layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Icon" type="TextureRect" parent="HUD/Buffs/PiercingRow"]
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/PiercingRow" unique_id=1734612676]
 texture_filter = 1
 custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
 texture = SubResource("AtlasTexture_icon_piercing")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="HUD/Buffs/PiercingRow"]
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/PiercingRow" unique_id=1981526760]
 custom_minimum_size = Vector2(150, 10)
+layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
@@ -1019,19 +1006,22 @@ max_value = 10.0
 value = 10.0
 show_percentage = false
 
-[node name="BloodHuntRow" type="HBoxContainer" parent="HUD/Buffs"]
+[node name="BloodHuntRow" type="HBoxContainer" parent="HUD/Buffs" unique_id=901436726]
 visible = false
+layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Icon" type="TextureRect" parent="HUD/Buffs/BloodHuntRow"]
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/BloodHuntRow" unique_id=1585825014]
 texture_filter = 1
 custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
 texture = SubResource("AtlasTexture_icon_blood")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="HUD/Buffs/BloodHuntRow"]
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/BloodHuntRow" unique_id=645139046]
 custom_minimum_size = Vector2(150, 10)
+layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
@@ -1040,19 +1030,22 @@ max_value = 10.0
 value = 10.0
 show_percentage = false
 
-[node name="ExplosiveRow" type="HBoxContainer" parent="HUD/Buffs"]
+[node name="ExplosiveRow" type="HBoxContainer" parent="HUD/Buffs" unique_id=1094489312]
 visible = false
+layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Icon" type="TextureRect" parent="HUD/Buffs/ExplosiveRow"]
+[node name="Icon" type="TextureRect" parent="HUD/Buffs/ExplosiveRow" unique_id=1335667339]
 texture_filter = 1
 custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
 texture = SubResource("AtlasTexture_icon_explosive")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Bar" type="ProgressBar" parent="HUD/Buffs/ExplosiveRow"]
+[node name="Bar" type="ProgressBar" parent="HUD/Buffs/ExplosiveRow" unique_id=888444719]
 custom_minimum_size = Vector2(150, 10)
+layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_styles/background = SubResource("StyleBoxFlat_buff_bg")
@@ -1061,7 +1054,7 @@ max_value = 10.0
 value = 10.0
 show_percentage = false
 
-[node name="BossPanel" type="Control" parent="HUD"]
+[node name="BossPanel" type="Control" parent="HUD" unique_id=230094637]
 visible = false
 layout_mode = 3
 anchors_preset = 5
@@ -1074,7 +1067,7 @@ offset_bottom = 46.0
 grow_horizontal = 2
 mouse_filter = 2
 
-[node name="Name" type="Label" parent="HUD/BossPanel"]
+[node name="Name" type="Label" parent="HUD/BossPanel" unique_id=1629151236]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -1087,7 +1080,7 @@ theme_override_font_sizes/font_size = 15
 text = "THE OVERSEER"
 horizontal_alignment = 1
 
-[node name="Bar" type="ProgressBar" parent="HUD/BossPanel"]
+[node name="Bar" type="ProgressBar" parent="HUD/BossPanel" unique_id=1880841126]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -1100,7 +1093,7 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
 value = 100.0
 show_percentage = false
 
-[node name="BossPanel2" type="Control" parent="HUD"]
+[node name="BossPanel2" type="Control" parent="HUD" unique_id=341159410]
 visible = false
 layout_mode = 3
 anchors_preset = 5
@@ -1113,7 +1106,7 @@ offset_bottom = 90.0
 grow_horizontal = 2
 mouse_filter = 2
 
-[node name="Name" type="Label" parent="HUD/BossPanel2"]
+[node name="Name" type="Label" parent="HUD/BossPanel2" unique_id=1418067277]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -1126,7 +1119,7 @@ theme_override_font_sizes/font_size = 15
 text = "BOSS"
 horizontal_alignment = 1
 
-[node name="Bar" type="ProgressBar" parent="HUD/BossPanel2"]
+[node name="Bar" type="ProgressBar" parent="HUD/BossPanel2" unique_id=1131003836]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
@@ -1139,7 +1132,7 @@ theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
 value = 100.0
 show_percentage = false
 
-[node name="BossBanner" type="Label" parent="HUD"]
+[node name="BossBanner" type="Label" parent="HUD" unique_id=38549665]
 visible = false
 anchors_preset = 8
 anchor_left = 0.5
@@ -1159,3 +1152,7 @@ theme_override_font_sizes/font_size = 44
 text = "!!  THE OVERSEER  !!"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="RunManager" type="Node" parent="." unique_id=924115459]
+script = ExtResource("5_run")
+phases = Array[ExtResource("14_wavephase")]([ExtResource("9_phase1"), ExtResource("10_phase2"), ExtResource("11_phase3"), ExtResource("12_phase4"), ExtResource("13_phase5")])

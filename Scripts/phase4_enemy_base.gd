@@ -188,7 +188,7 @@ func take_damage(amount: int) -> void:
 		visual_root.modulate = Color(1.0, 0.45, 0.45)
 	if hp == 0:
 		die()
-	elif flinch_count < max_flinches and not _has_hyper_armor():
+	elif flinch_count < get_effective_flinch_limit() and not _has_hyper_armor():
 		Audio.play("enemy_hit")
 		play_hit()
 	else:
@@ -197,6 +197,13 @@ func take_damage(amount: int) -> void:
 
 func _has_hyper_armor() -> bool:
 	return false
+
+
+func get_effective_flinch_limit() -> int:
+	var run := get_tree().get_first_node_in_group("run")
+	if run != null and int(run.get("phase_index")) < 4:
+		return maxi(int(ceil(float(max_flinches) * 0.5)), 1)
+	return max_flinches
 
 
 func play_hit() -> void:

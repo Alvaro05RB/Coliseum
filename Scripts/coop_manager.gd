@@ -6,40 +6,53 @@ extends Node
 
 var menu_layer: CanvasLayer = null
 var pause_layer: CanvasLayer = null
+var tutorial_layer: CanvasLayer = null
 var victory_open: bool = false  # the pause layer is the victory screen
-var result_open: bool = false   # the pause layer is the 1 VS 1 result screen
 var edit_one: LineEdit = null
 var edit_two: LineEdit = null
 var button_one: Button = null
 var button_two: Button = null
-var button_versus: Button = null
-var difficulty_row: HBoxContainer = null
 var device_buttons: Dictionary = {}  # player id -> KEYBOARD / GAMEPAD button
 var wanted_devices: Dictionary = {}
+var key_config_button: Button = null
+var key_config_overlay: Control = null
+var key_capture_action: String = ""
+var key_capture_button: Button = null
+var key_binding_buttons: Dictionary = {}
+var key_capture_player: int = 1
+var key_capture_device: String = "keyboard"
+var control_player_selector: OptionButton = null
+var control_device_selector: OptionButton = null
+var control_rows: VBoxContainer = null
 var start_button: Button = null
+var duel_button: Button = null
 var controls_hint: Label = null
-var wanted_count: int = 2  # the start menu's mode: 1, 2 or VERSUS_MODE
-const VERSUS_MODE := 3
+var wanted_count: int = 2
 var wanted_difficulty: int = Difficulty.NORMAL
 var difficulty_buttons: Array = []  # one per difficulty, in order
 var difficulty_hint: Label = null
 var achievements_button: Button = null
-var controls_button: Button = null
-var controls_box: VBoxContainer = null   # the CONTROLS screen (while open)
-var controls_from: Control = null        # the menu box it hides
-var controls_return: Control = null      # what gets the focus back on BACK
-var binding_buttons: Array = []          # [button, player id, action, is_pad]
-var capture: Dictionary = {}             # the binding waiting for a key / button
 var menu_box: VBoxContainer = null       # the start menu's content
 var achievements_box: VBoxContainer = null  # the ACHIEVEMENTS screen (while open)
 var stick_ready: bool = true
 var stick_ready_y: bool = true  # the start menu's up/down (apart from left/right)
+var duel_round: int = 0
+var duel_score: Array[int] = [0, 0]
+var duel_time_left: float = 30.0
+var duel_sudden_death: bool = false
+var duel_resolving: bool = false
+var duel_hud: Label = null
+var duel_zone: Node2D = null
+var duel_elapsed: float = 0.0
+var duel_hazard_cooldowns: Dictionary = {}
+var loaded_duel_mode: bool = false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("coop")
 	Players.setup_inputs()
+	loaded_duel_mode = Players.duel_mode
 	Players.last_hitter = 1
 	Players.labels = {}
 	var p1 := get_node_or_null("../Player") as Player
@@ -47,16 +60,14 @@ func _ready() -> void:
 		return
 	p1.player_id = 1
 	var hud := get_node_or_null("../HUD") as CanvasLayer
-	if hud != null and not Players.versus:
+	if hud != null:
 		create_score_labels(hud)
 	if Players.count >= 2:
+		configure_coop_player(p1)
 		p1.tint = p1_tint
 		build_second_player(p1)
-	if Players.versus:
-		var versus := Node.new()
-		versus.name = "Versus"
-		versus.set_script(preload("res://Scripts/versus_manager.gd"))
-		get_parent().add_child.call_deferred(versus)  # after Player2 (also deferred)
+	if Players.duel_mode and Players.menu_done and Players.count == 2:
+		call_deferred("start_duel")
 	if not Players.menu_done:
 		show_menu()
 	else:
@@ -68,6 +79,8 @@ func _ready() -> void:
 ## inside the window (a click outside it lost the focus and the attack).
 ## Menus (start, pause, victory) pause the game and show it again.
 func _process(_delta: float) -> void:
+	if Players.duel_mode and menu_layer == null and pause_layer == null and not duel_resolving:
+		process_duel(_delta)
 	var in_menu := get_tree().paused or menu_layer != null or pause_layer != null
 	var wanted := Input.MOUSE_MODE_VISIBLE if in_menu else Input.MOUSE_MODE_CONFINED_HIDDEN
 	if Input.mouse_mode != wanted:
@@ -148,13 +161,291 @@ func build_second_player(p1: Player) -> void:
 	place_second_player.call_deferred(p1, p2)
 
 
+func configure_coop_player(p: Player) -> void:
+	p.max_hp = maxi(int(round(p.max_hp * 0.75)), 1)
+	p.attack_damage = maxi(int(round(p.attack_damage * 0.75)), 1)
+	p.ranged_damage = maxi(int(round(p.ranged_damage * 0.75)), 1)
+	p.dash_damage = maxi(int(round(p.dash_damage * 0.75)), 1)
+	p.rewind_damage = maxi(int(round(p.rewind_damage * 0.75)), 1)
+	p.hp = p.max_hp
+	p.update_hp_bar()
+
+
 func place_second_player(p1: Player, p2: Player) -> void:
 	p2.global_position = p1.global_position + p2_spawn_offset
 
 
+func start_duel() -> void:
+	var p1 := get_node_or_null("../Player") as Player
+	var p2 := get_node_or_null("../Player2") as Player
+	if p1 == null or p2 == null:
+		return
+	Players.duel_mode = true
+	Players.count = 2
+	var run := get_tree().get_first_node_in_group("run")
+	if run != null:
+		run.set("running", false)
+		run.set("state", "duel")
+		if run.has_method("debug_clear_fight"):
+			run.call("debug_clear_fight")
+	var coliseum := get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if coliseum != null:
+		var rect := coliseum.get_duel_rect()
+		p1.global_position = Vector2(rect.position.x + rect.size.x * 0.3, rect.end.y - 100.0)
+		p2.global_position = Vector2(rect.position.x + rect.size.x * 0.7, rect.end.y - 100.0)
+		p1.set_facing(1)
+		p2.set_facing(-1)
+		coliseum.clear_power_ups()
+		coliseum.power_up_time_left = 2.5
+	var camera := get_tree().get_first_node_in_group("coop_camera") as CoopCamera
+	if camera != null:
+		camera.zoom = Vector2(1.0, 1.0)
+	setup_duel_player(p1)
+	setup_duel_player(p2)
+	var hud := get_node_or_null("../HUD") as CanvasLayer
+	if hud != null:
+		for path in ["ScoreLabel", "BestLabel"]:
+			var label := hud.get_node_or_null(path) as Label
+			if label != null:
+				label.hide()
+		var timer_label := hud.get_node_or_null("TimeLabel") as Label
+		if timer_label != null:
+			timer_label.offset_left = -210
+			timer_label.offset_right = 210
+			timer_label.anchor_left = 0.5
+			timer_label.anchor_right = 0.5
+			timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			duel_hud = timer_label
+			duel_hud.text = "DUEL  0 - 0  |  ROUND 1  |  30"
+			duel_hud.show()
+		duel_zone = Node2D.new()
+		duel_zone.name = "SuddenDeathZone"
+		duel_zone.z_index = 20
+		get_tree().current_scene.add_child(duel_zone)
+		for _i in 2:
+			var strip := Polygon2D.new()
+			strip.color = Color(1.0, 0.12, 0.08, 0.22)
+			duel_zone.add_child(strip)
+	duel_score = [0, 0]
+	duel_round = 1
+	duel_time_left = 30.0
+	duel_sudden_death = false
+	duel_resolving = false
+	duel_elapsed = 0.0
+	duel_hazard_cooldowns.clear()
+	update_duel_hud()
+
+
+func setup_duel_player(p: Player) -> void:
+	p.configure_duel_combat()
+	p.dash_damage = 1
+	p.rewind_damage = 0
+	# Rewind also switches forms, so keep that existing control enabled.
+	p.rewind_cooldown_left = p.rewind_cooldown
+	p.shield_hits = 0
+	p.shield_grace_left = 0.0
+	p.revive_time = 99999.0
+	var sword := p.get_node_or_null("SwordHitbox") as Area2D
+	var dash := p.get_node_or_null("DashHitbox") as Area2D
+	if sword != null:
+		sword.collision_mask = 6
+	if dash != null:
+		dash.collision_mask = 6
+	if p.is_dead:
+		p.is_dead = false
+	p.hp = p.max_hp
+	p.velocity = Vector2.ZERO
+	p.is_attacking = false
+	p.is_hurt = false
+	p.grace_time_left = 0.0
+	p.dash_cooldown_left = 0.0
+	p.sword_block_energy = p.duel_block_max_energy
+	p.sword_block_recovery_left = 0.0
+	p.sword_block_recharge_delay_left = 0.0
+	p.is_sword_blocking = false
+	p.sprite.speed_scale = 1.0
+	p.sprite.self_modulate = p.tint
+	p.play_action("Idle")
+	p.update_hp_bar()
+
+
+func process_duel(delta: float) -> void:
+	if get_tree().paused or duel_hud == null:
+		return
+	duel_elapsed += delta
+	if not duel_resolving:
+		if not duel_sudden_death:
+			duel_time_left -= delta
+			if duel_time_left <= 0.0:
+				duel_time_left = 0.0
+				duel_sudden_death = true
+				show_duel_banner("SUDDEN DEATH", Color(1.0, 0.25, 0.12))
+		else:
+			apply_sudden_death(delta)
+		resolve_duel_knockout()
+	update_sudden_death_visual()
+	update_duel_hud()
+
+
+func apply_sudden_death(delta: float) -> void:
+	var coliseum := get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if coliseum == null:
+		return
+	var rect := coliseum.get_duel_rect()
+	var inset := get_duel_hazard_inset(rect)
+	var safe_left := rect.position.x + inset
+	var safe_right := rect.end.x - inset
+	for p in get_tree().get_nodes_in_group("player"):
+		if p.is_dead:
+			continue
+		var player_key := int(p.get_instance_id())
+		var cooldown := maxf(float(duel_hazard_cooldowns.get(player_key, 0.0)) - delta, 0.0)
+		var pos: Vector2 = p.global_position
+		var outside_safe_area := pos.x < safe_left + 24.0 or pos.x > safe_right - 24.0
+		if outside_safe_area and cooldown <= 0.0:
+			p.take_damage(5)
+			duel_hazard_cooldowns[player_key] = 1.0
+		elif outside_safe_area:
+			duel_hazard_cooldowns[player_key] = cooldown
+		else:
+			duel_hazard_cooldowns[player_key] = 0.0
+
+
+func get_duel_hazard_inset(rect: Rect2) -> float:
+	var elapsed_overtime := maxf(duel_elapsed - 30.0, 0.0)
+	var max_inset := rect.size.x * 0.5
+	var closing_speed := rect.size.x * 0.5 / 12.0
+	return minf(32.0 + elapsed_overtime * closing_speed, max_inset)
+
+
+func update_sudden_death_visual() -> void:
+	if duel_zone == null or not is_instance_valid(duel_zone):
+		return
+	duel_zone.visible = duel_sudden_death
+	if not duel_sudden_death:
+		return
+	var coliseum := get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if coliseum == null:
+		return
+	var rect := coliseum.get_duel_rect()
+	var inset := get_duel_hazard_inset(rect)
+	var l := rect.position.x + inset
+	var r := rect.end.x - inset
+	var polys := [PackedVector2Array([Vector2(rect.position.x, rect.position.y), Vector2(l, rect.position.y), Vector2(l, rect.end.y), Vector2(rect.position.x, rect.end.y)]), PackedVector2Array([Vector2(r, rect.position.y), Vector2(rect.end.x, rect.position.y), Vector2(rect.end.x, rect.end.y), Vector2(r, rect.end.y)])]
+	for i in 2:
+		(duel_zone.get_child(i) as Polygon2D).polygon = polys[i]
+		(duel_zone.get_child(i) as Polygon2D).visible = true
+
+
+func resolve_duel_knockout() -> void:
+	var p1 := get_node_or_null("../Player") as Player
+	var p2 := get_node_or_null("../Player2") as Player
+	if p1 == null or p2 == null:
+		return
+	if p1.is_dead and p2.is_dead:
+		finish_duel_round(-1)
+	elif p1.is_dead:
+		finish_duel_round(2)
+	elif p2.is_dead:
+		finish_duel_round(1)
+
+
+func finish_duel_round(winner: int) -> void:
+	if duel_resolving:
+		return
+	duel_resolving = true
+	if winner > 0:
+		duel_score[winner - 1] += 1
+		show_duel_banner("%s WINS ROUND %d" % [Players.name_of(winner), duel_round], p1_tint if winner == 1 else p2_tint)
+	else:
+		show_duel_banner("DRAW - ROUND %d" % duel_round, Color(1.0, 0.85, 0.4))
+	update_duel_hud()
+	await get_tree().create_timer(1.8).timeout
+	if not is_inside_tree():
+		return
+	if duel_score[0] >= 3 or duel_score[1] >= 3:
+		show_duel_victory(1 if duel_score[0] >= 3 else 2)
+		return
+	if winner > 0:
+		duel_round += 1
+	duel_time_left = 30.0
+	duel_sudden_death = false
+	duel_elapsed = 0.0
+	duel_hazard_cooldowns.clear()
+	var coliseum := get_tree().get_first_node_in_group("coliseum") as Coliseum
+	if coliseum != null:
+		var rect := coliseum.get_duel_rect()
+		var p1 := get_node("../Player") as Player
+		var p2 := get_node("../Player2") as Player
+		p1.global_position = Vector2(rect.position.x + rect.size.x * 0.3, rect.end.y - 100.0)
+		p2.global_position = Vector2(rect.position.x + rect.size.x * 0.7, rect.end.y - 100.0)
+		p1.set_facing(1)
+		p2.set_facing(-1)
+		coliseum.clear_power_ups()
+	for p in get_tree().get_nodes_in_group("player"):
+		setup_duel_player(p)
+	duel_resolving = false
+	update_duel_hud()
+
+
+func update_duel_hud() -> void:
+	if duel_hud != null:
+		var time_text := "SUDDEN DEATH" if duel_sudden_death else "%02d" % int(ceil(duel_time_left))
+		duel_hud.text = "%s %d - %d %s  |  ROUND %d  |  %s" % [Players.name_of(1), duel_score[0], duel_score[1], Players.name_of(2), duel_round, time_text]
+	for p in get_tree().get_nodes_in_group("player"):
+		var label: Label = p.get("name_label")
+		if label != null:
+			var player := p as Player
+			var guard_status := ""
+			if player.form == "Melee":
+				if player.is_sword_blocking:
+					guard_status = "  | BLOCK %.1fs" % player.sword_block_energy
+				elif player.sword_block_recovery_left > 0.0:
+					guard_status = "  | RECOVERY %.1fs" % player.sword_block_recovery_left
+				elif player.sword_block_energy <= 0.0:
+					guard_status = "  | GUARD RECHARGING"
+				else:
+					guard_status = "  | GUARD %.1fs" % player.sword_block_energy
+			label.text = "%s  %d/%d%s" % [Players.name_of(player.player_id), player.hp, player.max_hp, guard_status]
+
+
+func show_duel_victory(winner: int) -> void:
+	get_tree().paused = true
+	pause_layer = CanvasLayer.new()
+	pause_layer.layer = 90
+	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var bg := ColorRect.new()
+	bg.color = Color(0.04, 0.02, 0.08, 0.88)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(bg)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_layer.add_child(centre)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(360, 0)
+	centre.add_child(box)
+	var title := Label.new()
+	title.text = "%s WINS THE DUEL!" % Players.name_of(winner)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", p1_tint if winner == 1 else p2_tint)
+	box.add_child(title)
+	var score_label := make_hint("FINAL SCORE   %d - %d" % [duel_score[0], duel_score[1]])
+	box.add_child(score_label)
+	box.add_child(make_pause_button("PLAY AGAIN", restart_run))
+	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
+	add_child(pause_layer)
+
+
+func show_duel_banner(text: String, color: Color) -> void:
+	var run := get_tree().get_first_node_in_group("run")
+	if run != null and run.has_method("show_banner"):
+		run.call("show_banner", text, color)
+
+
 func show_menu() -> void:
 	get_tree().paused = true
-	wanted_count = VERSUS_MODE if Players.versus else Players.count
+	wanted_count = Players.count
 	menu_layer = CanvasLayer.new()
 	menu_layer.layer = 100
 	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -185,15 +476,29 @@ func show_menu() -> void:
 	modes.add_theme_constant_override("separation", 8)
 	box.add_child(modes)
 	var group := ButtonGroup.new()
-	button_one = make_mode_button("1 PLAYER", group, wanted_count == 1)
-	button_two = make_mode_button("2 PLAYERS", group, wanted_count == 2)
-	button_versus = make_mode_button("1 VS 1", group, wanted_count == VERSUS_MODE)
+	button_one = make_mode_button("1 PLAYER", group, Players.count == 1)
+	button_two = make_mode_button("2 PLAYERS", group, Players.count == 2)
 	modes.add_child(button_one)
 	modes.add_child(button_two)
-	modes.add_child(button_versus)
 	button_one.pressed.connect(set_mode.bind(1))
 	button_two.pressed.connect(set_mode.bind(2))
-	button_versus.pressed.connect(set_mode.bind(VERSUS_MODE))
+	duel_button = Button.new()
+	duel_button.toggle_mode = true
+	duel_button.button_pressed = Players.duel_mode
+	duel_button.text = "MODE: DUEL" if Players.duel_mode else "MODE: CO-OP"
+	duel_button.custom_minimum_size = Vector2(0, 38)
+	duel_button.pressed.connect(toggle_duel_mode)
+	box.add_child(duel_button)
+	var tutorial_button := Button.new()
+	tutorial_button.text = "TUTORIAL PARA PRINCIPIANTES"
+	tutorial_button.custom_minimum_size = Vector2(0, 38)
+	tutorial_button.pressed.connect(show_tutorial)
+	box.add_child(tutorial_button)
+	key_config_button = Button.new()
+	key_config_button.text = "CONFIGURAR CONTROLES"
+	key_config_button.custom_minimum_size = Vector2(0, 38)
+	key_config_button.pressed.connect(open_key_config)
+	box.add_child(key_config_button)
 
 	# Difficulty: one toggle button each, coloured by difficulty
 	wanted_difficulty = Difficulty.level
@@ -201,7 +506,6 @@ func show_menu() -> void:
 	var difficulties := HBoxContainer.new()
 	difficulties.add_theme_constant_override("separation", 6)
 	box.add_child(difficulties)
-	difficulty_row = difficulties
 	var difficulty_group := ButtonGroup.new()
 	for level in Difficulty.NAMES.size():
 		var button := make_mode_button(Difficulty.name_of(level), difficulty_group, level == wanted_difficulty)
@@ -239,12 +543,6 @@ func show_menu() -> void:
 	achievements_button.pressed.connect(open_achievements)
 	box.add_child(achievements_button)
 
-	controls_button = Button.new()
-	controls_button.custom_minimum_size = Vector2(0, 36)
-	controls_button.text = "CONTROLS"
-	controls_button.pressed.connect(func() -> void: open_controls(menu_box, controls_button))
-	box.add_child(controls_button)
-
 	controls_hint = Label.new()
 	controls_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls_hint.add_theme_font_size_override("font_size", 13)
@@ -269,209 +567,6 @@ func choose_difficulty(level: int) -> void:
 	var focused := get_viewport().gui_get_focus_owner()
 	if difficulty_buttons.has(focused):
 		(difficulty_buttons[wanted_difficulty] as Button).grab_focus()
-
-
-# ---------------------------------------------------------------------------
-# Controls screen (from the start menu or the pause menu): rebind each
-# player's keys and gamepad buttons. Saved with the menu choices.
-# ---------------------------------------------------------------------------
-
-## Opens the CONTROLS screen in place of "from" (the start or pause menu's
-## box). "return_focus" gets the focus back when it closes.
-func open_controls(from: Control, return_focus: Control) -> void:
-	if controls_box != null or from == null:
-		return
-	controls_from = from
-	controls_return = return_focus
-	from.visible = false
-	capture = {}
-	binding_buttons = []
-	controls_box = VBoxContainer.new()
-	controls_box.add_theme_constant_override("separation", 10)
-	from.get_parent().add_child(controls_box)
-
-	var title := Label.new()
-	title.text = "CONTROLS"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
-	controls_box.add_child(title)
-
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 6)
-	controls_box.add_child(grid)
-	for header in ["", "%s KEYS" % Players.name_of(1), "%s KEYS" % Players.name_of(2),
-			"%s PAD" % Players.name_of(1), "%s PAD" % Players.name_of(2)]:
-		var label := Label.new()
-		label.text = header
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 14)
-		label.modulate = Color(1, 1, 1, 0.75)
-		grid.add_child(label)
-	for action in Players.ACTIONS:
-		var name_label := Label.new()
-		name_label.text = Players.ACTION_NAMES[action]
-		name_label.custom_minimum_size = Vector2(110, 0)
-		grid.add_child(name_label)
-		for is_pad in [false, true]:
-			for id in [1, 2]:
-				if is_pad and not Players.PAD_ACTIONS.has(action):
-					var fixed := Label.new()  # moving is always the stick / D-pad
-					fixed.text = "Stick / D-pad"
-					fixed.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-					fixed.modulate = Color(1, 1, 1, 0.45)
-					grid.add_child(fixed)
-					continue
-				var button := Button.new()
-				button.custom_minimum_size = Vector2(120, 34)
-				button.pressed.connect(start_capture.bind(button, id, action, is_pad))
-				grid.add_child(button)
-				binding_buttons.append([button, id, action, is_pad])
-	refresh_binding_buttons()
-
-	var reset := Button.new()
-	reset.text = "RESET TO DEFAULTS"
-	reset.custom_minimum_size = Vector2(0, 38)
-	reset.pressed.connect(reset_controls)
-	controls_box.add_child(reset)
-	var back := Button.new()
-	back.text = "BACK"
-	back.custom_minimum_size = Vector2(0, 38)
-	back.pressed.connect(close_controls)
-	controls_box.add_child(back)
-	controls_box.add_child(make_hint("Pick a binding, then press the new key or button.\n"
-		+ "Esc cancels (pad: B for keys). A key used by another action swaps with it.\n"
-		+ "Esc and Start always open the pause menu."))
-	(binding_buttons[0][0] as Button).grab_focus.call_deferred()
-
-
-func refresh_binding_buttons() -> void:
-	for entry in binding_buttons:
-		var button := entry[0] as Button
-		var id: int = entry[1]
-		var action: String = entry[2]
-		if entry[3]:
-			button.text = Players.button_name(Players.pad_buttons[id][action])
-		else:
-			button.text = Players.key_name(Players.keys[id][action])
-	if not capture.is_empty():
-		(capture["button"] as Button).text = "press a button..." if capture["pad"] else "press a key..."
-
-
-func start_capture(button: Button, id: int, action: String, is_pad: bool) -> void:
-	capture = {"button": button, "id": id, "action": action, "pad": is_pad}
-	refresh_binding_buttons()
-
-
-func finish_capture() -> void:
-	capture = {}
-	refresh_binding_buttons()
-	Players.save_config()
-	if menu_layer != null:
-		refresh_controls()  # the start menu's controls text
-
-
-func reset_controls() -> void:
-	capture = {}
-	Players.reset_bindings()
-	finish_capture()
-
-
-func close_controls() -> void:
-	if controls_box == null:
-		return
-	capture = {}
-	controls_box.queue_free()
-	controls_box = null
-	binding_buttons = []
-	if controls_from != null and is_instance_valid(controls_from):
-		controls_from.visible = true
-	if controls_return != null and is_instance_valid(controls_return):
-		controls_return.grab_focus.call_deferred()
-
-
-## All input while the CONTROLS screen is open: catching a new binding, or
-## moving around with the gamepad (the keyboard and mouse use Godot's own
-## focus handling).
-func controls_input(event: InputEvent) -> void:
-	var viewport := get_viewport()
-	if not capture.is_empty():
-		var handled := true
-		if event is InputEventKey and event.pressed and not event.echo:
-			if event.keycode == KEY_ESCAPE:
-				finish_capture()  # cancelled
-			elif not capture["pad"]:
-				var code: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
-				Players.bind_key(capture["id"], capture["action"], code)
-				finish_capture()
-		elif event is InputEventJoypadButton and event.pressed:
-			if capture["pad"]:
-				if not event.button_index in Players.RESERVED_BUTTONS:
-					Players.bind_button(capture["id"], capture["action"], event.button_index)
-					finish_capture()
-			elif event.button_index == JOY_BUTTON_B:
-				finish_capture()  # cancelled
-		elif event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton:
-			pass  # releases and clicks: swallowed while waiting
-		else:
-			handled = false
-		if handled:
-			viewport.set_input_as_handled()
-		return
-
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		close_controls()
-		viewport.set_input_as_handled()
-		return
-	var side := -1
-	if event is InputEventJoypadButton and event.pressed:
-		match event.button_index:
-			JOY_BUTTON_B, JOY_BUTTON_START:
-				close_controls()
-			JOY_BUTTON_A:
-				var focused := viewport.gui_get_focus_owner()
-				if focused is Button and controls_box.is_ancestor_of(focused):
-					(focused as Button).pressed.emit()
-			JOY_BUTTON_DPAD_UP:
-				side = SIDE_TOP
-			JOY_BUTTON_DPAD_DOWN:
-				side = SIDE_BOTTOM
-			JOY_BUTTON_DPAD_LEFT:
-				side = SIDE_LEFT
-			JOY_BUTTON_DPAD_RIGHT:
-				side = SIDE_RIGHT
-			_:
-				return
-		viewport.set_input_as_handled()
-	elif event is InputEventJoypadMotion and event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
-		var ready_flag := stick_ready if event.axis == JOY_AXIS_LEFT_X else stick_ready_y
-		if absf(event.axis_value) < 0.5:
-			ready_flag = true
-		elif ready_flag:
-			ready_flag = false
-			if event.axis == JOY_AXIS_LEFT_X:
-				side = SIDE_RIGHT if event.axis_value > 0.0 else SIDE_LEFT
-			else:
-				side = SIDE_BOTTOM if event.axis_value > 0.0 else SIDE_TOP
-		if event.axis == JOY_AXIS_LEFT_X:
-			stick_ready = ready_flag
-		else:
-			stick_ready_y = ready_flag
-		viewport.set_input_as_handled()
-	if side >= 0:
-		move_controls_focus(side)
-
-
-func move_controls_focus(side: int) -> void:
-	var focused := get_viewport().gui_get_focus_owner()
-	if focused == null or not controls_box.is_ancestor_of(focused):
-		(binding_buttons[0][0] as Button).grab_focus()
-		return
-	var target := focused.find_valid_focus_neighbor(side as Side)
-	if target != null and controls_box.is_ancestor_of(target):
-		target.grab_focus()
 
 
 # ---------------------------------------------------------------------------
@@ -556,6 +651,82 @@ func close_achievements() -> void:
 	achievements_button.grab_focus.call_deferred()
 
 
+func show_tutorial() -> void:
+	if tutorial_layer != null:
+		return
+	tutorial_layer = CanvasLayer.new()
+	tutorial_layer.layer = 110
+	tutorial_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(tutorial_layer)
+	var background := ColorRect.new()
+	background.color = Color(0.025, 0.015, 0.06, 0.94)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_layer.add_child(background)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_layer.add_child(centre)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(720, 520)
+	centre.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var title := Label.new()
+	title.text = "TUTORIAL PARA PRINCIPIANTES (SIN JUICIOS)"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_color_override("font_color", Color(0.85, 0.7, 1.0))
+	box.add_child(title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(scroll)
+	var instructions := Label.new()
+	instructions.custom_minimum_size.x = 660
+	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	instructions.add_theme_font_size_override("font_size", 17)
+	instructions.text = get_tutorial_text()
+	scroll.add_child(instructions)
+	var close := Button.new()
+	close.text = "¡LO TENGO!"
+	close.custom_minimum_size.y = 42
+	close.pressed.connect(close_tutorial)
+	box.add_child(close)
+	close.grab_focus.call_deferred()
+
+
+func get_tutorial_text() -> String:
+	var controls_p1 := "P1: A/D mover · W saltar · J atacar · Shift dash · K bloquear · C teletransporte/cambio de forma"
+	if Players.count >= 2 and Players.devices.get(1, "keyboard") == "gamepad":
+		controls_p1 = "P1: stick mover · A saltar · X atacar · B dash · LB bloquear · Y teletransporte/cambio de forma"
+	elif Players.count == 1:
+		controls_p1 += " (o stick/A/X/B/LB/Y con mando)"
+	var controls_p2 := ""
+	if Players.count >= 2:
+		if Players.devices.get(2, "keyboard") == "gamepad":
+			controls_p2 = "\nP2: stick mover · A saltar · X atacar · B dash · LB bloquear · Y teletransporte/cambio de forma"
+		else:
+			controls_p2 = "\nP2: %s/%s mover · %s saltar · %s atacar · %s dash · %s bloquear · %s teletransporte/cambio de forma" % [
+				Players.key_name(&"p2_move_left"), Players.key_name(&"p2_move_right"),
+				Players.key_name(&"p2_jump"), Players.key_name(&"p2_attack"),
+				Players.key_name(&"p2_dash"), Players.key_name(&"p2_block"), Players.key_name(&"p2_rewind")]
+	var text := "CONTROLES\n%s%s\n\n" % [controls_p1, controls_p2]
+	text += "1. MUÉVETE Y SALTA\nNo hace falta correr hacia el rival todo el rato. Salta para esquivar ataques y cambia de dirección para que fallen.\n\n"
+	text += "2. ELIGE LA DISTANCIA\nLa espada pega de cerca. La pistola permite atacar desde lejos. Usa el control de teletransporte indicado arriba para volver a tu sombra y cambiar de forma; tiene enfriamiento.\n\n"
+	text += "3. USA EL DASH PARA ESCAPAR\nShift (o B en mando) te impulsa hacia delante. En duelos sirve para recolocarte y esquivar: no hace daño.\n\n"
+	text += "4. CON LA ESPADA, ATACA Y DEFIÉNDETE\nUsa el control de ataque indicado arriba; cada golpe quita 65. Mantén el control de bloqueo para repeler balas, pero la guardia dura como máximo 2 segundos y luego necesita recargarse. Tras atacar hay una breve recuperación sin bloqueo. Acércate con cuidado: la espada pega muy de cerca.\n\n"
+	text += "5. CON LA PISTOLA, MANTÉN LA PRESIÓN\nMantén el control de ataque para disparar hasta 4 balas por segundo; cada una quita 12 y llega lejos. Muévete para aprovechar la distancia.\n\n"
+	text += "6. RECOGE LOS POWER-UPS\nPasa por encima de los objetos que aparecen en la arena: pueden curarte, protegerte o mejorar tus ataques. No dejes que el rival se los quede gratis.\n\n"
+	text += "7. GANA EL DUELO\nCada ronda dura 30 segundos; gana quien consiga 3 rondas. Empiezas con 100 puntos de vida. Si se acaba el tiempo, los bordes se vuelven peligrosos y la zona segura se estrecha hacia el centro: acércate al rival y no te quedes pegado a los lados.\n\n"
+	text += "CONSEJO DE SUPERVIVENCIA\nMuévete, salta, pega cuando tengas oportunidad y recoge objetos. No hace falta hacer todo perfecto para ganar."
+	return text
+
+
+func close_tutorial() -> void:
+	if tutorial_layer != null:
+		tutorial_layer.queue_free()
+		tutorial_layer = null
+
+
 ## A player's name field with their KEYBOARD / GAMEPAD button next to it.
 func make_player_row(id: int, edit: LineEdit) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -570,6 +741,128 @@ func make_player_row(id: int, edit: LineEdit) -> HBoxContainer:
 	return row
 
 
+func open_key_config() -> void:
+	if key_config_overlay != null:
+		return
+	key_config_overlay = Control.new()
+	key_config_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	key_config_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var parent_layer: CanvasLayer = menu_layer if menu_layer != null else pause_layer
+	if parent_layer == null:
+		return
+	parent_layer.add_child(key_config_overlay)
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.78)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	key_config_overlay.add_child(shade)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	key_config_overlay.add_child(centre)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 0)
+	centre.add_child(panel)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	panel.add_child(list)
+	var title := Label.new()
+	title.text = "CONFIGURAR CONTROLES"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	list.add_child(title)
+	var selectors := HBoxContainer.new()
+	list.add_child(selectors)
+	control_player_selector = OptionButton.new()
+	control_player_selector.add_item("JUGADOR 1", 1)
+	control_player_selector.add_item("JUGADOR 2", 2)
+	selectors.add_child(control_player_selector)
+	control_device_selector = OptionButton.new()
+	control_device_selector.add_item("TECLADO", 0)
+	control_device_selector.add_item("MANDO", 1)
+	selectors.add_child(control_device_selector)
+	control_rows = VBoxContainer.new()
+	control_rows.add_theme_constant_override("separation", 6)
+	list.add_child(control_rows)
+	control_player_selector.item_selected.connect(func(_index: int) -> void: rebuild_control_rows())
+	control_device_selector.item_selected.connect(func(_index: int) -> void: rebuild_control_rows())
+	key_binding_buttons.clear()
+	rebuild_control_rows()
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	list.add_child(buttons)
+	var defaults := Button.new()
+	defaults.text = "RESTAURAR PREDETERMINADOS"
+	defaults.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	defaults.pressed.connect(reset_control_bindings)
+	buttons.add_child(defaults)
+	var close := Button.new()
+	close.text = "HECHO"
+	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close.pressed.connect(close_key_config)
+	buttons.add_child(close)
+	close.grab_focus.call_deferred()
+
+
+func rebuild_control_rows() -> void:
+	if control_rows == null or control_player_selector == null or control_device_selector == null:
+		return
+	for child in control_rows.get_children():
+		child.queue_free()
+	key_binding_buttons.clear()
+	var player_id := control_player_selector.get_selected_id()
+	var is_keyboard := control_device_selector.get_selected_id() == 0
+	for action in Players.CONTROL_ACTIONS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var label := Label.new()
+		label.text = Players.ACTION_LABELS[action]
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(label)
+		var bind_button := Button.new()
+		bind_button.custom_minimum_size = Vector2(230, 34)
+		bind_button.text = get_control_binding_text(player_id, action, is_keyboard)
+		bind_button.pressed.connect(begin_control_capture.bind(player_id, action, is_keyboard, bind_button))
+		row.add_child(bind_button)
+		key_binding_buttons[action] = bind_button
+		control_rows.add_child(row)
+
+
+func get_control_binding_text(player_id: int, action: String, is_keyboard: bool) -> String:
+	if is_keyboard:
+		return Players.key_name(StringName(action) if player_id == 1 else StringName("p2_" + action))
+	return Players.gamepad_button_name(Players.gamepad_button_for(player_id, action))
+
+
+func begin_control_capture(player_id: int, action: String, is_keyboard: bool, button: Button) -> void:
+	key_capture_action = action
+	key_capture_player = player_id
+	key_capture_device = "keyboard" if is_keyboard else "gamepad"
+	key_capture_button = button
+	button.text = "Pulsa una tecla..." if is_keyboard else "Pulsa un botón del mando..."
+
+
+func reset_control_bindings() -> void:
+	var player_id := control_player_selector.get_selected_id()
+	if control_device_selector.get_selected_id() == 0:
+		for action in Players.CONTROL_ACTIONS:
+			Players.set_keyboard_binding(player_id, action, Players.DEFAULT_KEYS[player_id][action])
+	else:
+		for action in Players.CONTROL_ACTIONS:
+			Players.set_gamepad_binding(player_id, action, Players.DEFAULT_PAD_BUTTONS[player_id][action])
+	rebuild_control_rows()
+
+
+func close_key_config() -> void:
+	key_capture_action = ""
+	key_capture_button = null
+	if key_config_overlay != null:
+		key_config_overlay.queue_free()
+		key_config_overlay = null
+	control_rows = null
+	control_player_selector = null
+	control_device_selector = null
+
+
 func toggle_device(id: int) -> void:
 	wanted_devices[id] = "gamepad" if wanted_devices.get(id) == "keyboard" else "keyboard"
 	refresh_controls()
@@ -580,15 +873,18 @@ func refresh_controls() -> void:
 	for id in device_buttons:
 		var button := device_buttons[id] as Button
 		button.text = "GAMEPAD" if wanted_devices.get(id) == "gamepad" else "KEYBOARD"
-		button.visible = wanted_count != 1  # alone, P1 can use both
+		button.visible = wanted_count == 2  # alone, P1 can use both
 	if controls_hint == null:
 		return
-	var keys_p1 := Players.describe_keys(1)
-	var keys_p2 := Players.describe_keys(2)
-	var pad := Players.describe_pad(1)
+	var form_hint := " / switch form" if Players.duel_mode else ""
+	var keys_p1 := "A/D move, W jump, J attack, Shift dash, K block, C rewind%s" % form_hint
+	var keys_p2 := "custom keyboard keys (press KEYS to change)" if wanted_devices.get(2) == "keyboard" else "gamepad"
+	keys_p2 += form_hint
+	var pad := "stick, A jump, X attack, B dash, LB block, Y rewind%s" % form_hint
 	var lines: Array = []
-	if wanted_count == VERSUS_MODE:
-		lines.append("First to 2 rounds wins. The sword deletes the other player's shots.")
+	if Players.duel_mode:
+		lines.append("DUEL: first to 3 round wins; 30 seconds per round")
+		lines.append("Sudden death: the arena edges electrify")
 	if wanted_count == 1:
 		lines.append("Keyboard: %s (or arrows)" % keys_p1)
 		lines.append("Gamepad: %s" % pad)
@@ -597,7 +893,7 @@ func refresh_controls() -> void:
 		for id in [1, 2]:
 			if wanted_devices.get(id) == "gamepad":
 				pad_index += 1
-				lines.append("P%d: gamepad %d (%s)" % [id, pad_index, Players.describe_pad(id)])
+				lines.append("P%d: gamepad %d (%s)" % [id, pad_index, pad])
 			elif id == 1:
 				var both_keys: bool = wanted_devices.get(2) == "keyboard"
 				lines.append("P1: %s%s" % [keys_p1, "" if both_keys else " (or arrows)"])
@@ -630,14 +926,19 @@ func make_name_edit(placeholder: String, value: String) -> LineEdit:
 
 
 func set_mode(mode: int) -> void:
-	wanted_count = mode
-	edit_two.get_parent().visible = mode != 1  # P2's row (name + device)
-	# The difficulty doesn't change a 1 VS 1
-	if difficulty_row != null:
-		difficulty_row.visible = mode != VERSUS_MODE
-	if difficulty_hint != null:
-		difficulty_hint.visible = mode != VERSUS_MODE
+	wanted_count = 2 if Players.duel_mode else mode
+	button_one.set_pressed_no_signal(wanted_count == 1)
+	button_two.set_pressed_no_signal(wanted_count == 2)
+	edit_two.get_parent().visible = mode == 2  # P2's row (name + device)
+	if Players.duel_mode:
+		edit_two.get_parent().visible = true
 	refresh_controls()
+
+
+func toggle_duel_mode() -> void:
+	Players.duel_mode = duel_button.button_pressed
+	duel_button.text = "MODE: DUEL" if Players.duel_mode else "MODE: CO-OP"
+	set_mode(2 if Players.duel_mode else wanted_count)
 
 
 func start_game() -> void:
@@ -645,12 +946,11 @@ func start_game() -> void:
 	Players.names[2] = clean_name(edit_two.text, "P2")
 	Players.menu_done = true
 	# A new mode or difficulty needs a fresh scene (players, records, spawns)
-	var versus := wanted_count == VERSUS_MODE
-	var count := 2 if versus else wanted_count
-	var changed := count != Players.count or versus != Players.versus \
-		or wanted_difficulty != Difficulty.level
-	Players.count = count
-	Players.versus = versus
+	if Players.duel_mode:
+		wanted_count = 2
+	var changed := wanted_count != Players.count or wanted_difficulty != Difficulty.level
+	var duel_mode_changed := Players.duel_mode != loaded_duel_mode
+	Players.count = wanted_count
 	Difficulty.level = wanted_difficulty
 	for id in wanted_devices:
 		Players.devices[id] = wanted_devices[id]
@@ -661,12 +961,14 @@ func start_game() -> void:
 	menu_box = null
 	achievements_box = null
 	get_tree().paused = false
-	if changed:
+	if changed or duel_mode_changed:
 		get_tree().reload_current_scene()
 		return
 	for p in get_tree().get_nodes_in_group("player"):
 		p.call("refresh_name")
 	get_tree().call_group("run", "update_labels")
+	if Players.duel_mode:
+		start_duel()
 
 
 func clean_name(value: String, fallback: String) -> String:
@@ -675,8 +977,32 @@ func clean_name(value: String, fallback: String) -> String:
 
 
 func _input(event: InputEvent) -> void:
-	if controls_box != null:
-		controls_input(event)
+	if tutorial_layer != null:
+		if (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE) \
+				or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
+			close_tutorial()
+			get_viewport().set_input_as_handled()
+		return
+	if key_capture_action != "":
+		var captured := false
+		if key_capture_device == "keyboard" and event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_ESCAPE:
+				key_capture_action = ""
+				key_capture_button = null
+			else:
+				var keycode: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+				if keycode != KEY_NONE:
+					Players.set_keyboard_binding(key_capture_player, key_capture_action, keycode)
+					captured = true
+		elif key_capture_device == "gamepad" and event is InputEventJoypadButton and event.pressed:
+			Players.set_gamepad_binding(key_capture_player, key_capture_action, event.button_index)
+			captured = true
+		if captured:
+			if key_capture_button != null:
+				key_capture_button.text = get_control_binding_text(key_capture_player, key_capture_action, key_capture_device == "keyboard")
+			key_capture_action = ""
+			key_capture_button = null
+		get_viewport().set_input_as_handled()
 		return
 	if menu_layer == null:
 		check_pause_input(event)
@@ -729,7 +1055,7 @@ func step_left_right(step: int) -> void:
 	if difficulty_buttons.has(get_viewport().gui_get_focus_owner()):
 		choose_difficulty(clampi(wanted_difficulty + step, 0, difficulty_buttons.size() - 1))
 	else:
-		choose_mode(clampi(wanted_count + step, 1, VERSUS_MODE))
+		choose_mode(2 if step > 0 else 1)
 
 
 ## Gamepad and Esc in the ACHIEVEMENTS screen: A presses BACK, B / Start /
@@ -750,17 +1076,19 @@ func achievements_input(event: InputEvent) -> void:
 ## need a keyboard anyway).
 func step_menu_focus(step: int) -> void:
 	var stops: Array = []
-	if not difficulty_buttons.is_empty() and difficulty_row.is_visible_in_tree():
+	if not difficulty_buttons.is_empty():
 		stops.append(difficulty_buttons[wanted_difficulty])
 	for id in [1, 2]:
 		var button := device_buttons.get(id) as Button
 		if button != null and button.is_visible_in_tree():
 			stops.append(button)
+	if key_config_button != null and key_config_button.is_visible_in_tree():
+		stops.append(key_config_button)
+	if duel_button != null and duel_button.is_visible_in_tree():
+		stops.append(duel_button)
 	stops.append(start_button)
 	if achievements_button != null:
 		stops.append(achievements_button)
-	if controls_button != null:
-		stops.append(controls_button)
 	var focused := get_viewport().gui_get_focus_owner()
 	if difficulty_buttons.has(focused):
 		focused = difficulty_buttons[wanted_difficulty]
@@ -822,8 +1150,8 @@ func navigate_pause(event: InputEvent) -> bool:
 
 
 func toggle_pause() -> void:
-	if result_open:
-		return  # the match is over: pick REMATCH or MAIN MENU
+	if Players.duel_mode and (duel_score[0] >= 3 or duel_score[1] >= 3):
+		return
 	if victory_open:
 		continue_endless()
 		return
@@ -837,12 +1165,9 @@ func open_pause() -> void:
 	var box := make_menu_layer("PAUSED", Color(0.85, 0.7, 1.0))
 	var resume := make_pause_button("RESUME", resume_game)
 	box.add_child(resume)
+	box.add_child(make_pause_button("CONFIGURAR CONTROLES", open_key_config))
+	box.add_child(make_pause_button("TUTORIAL", show_tutorial))
 	box.add_child(make_pause_button("RESTART", restart_run))
-	var controls := Button.new()
-	controls.text = "CONTROLS"
-	controls.custom_minimum_size = Vector2(0, 42)
-	controls.pressed.connect(func() -> void: open_controls(box, controls))
-	box.add_child(controls)
 	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
 	box.add_child(make_pause_button("QUIT", quit_game))
 	box.add_child(make_hint("Esc / Start: resume"))
@@ -947,30 +1272,6 @@ func show_victory(stats: Dictionary) -> void:
 	keep_going.grab_focus.call_deferred()
 
 
-## 1 VS 1: the end of the match (versus_manager.gd). "wins" is
-## player id -> rounds won.
-func show_match_result(winner_id: int, wins: Dictionary) -> void:
-	if pause_layer != null:
-		close_pause()
-	result_open = true
-	var color := p1_tint if winner_id == 1 else p2_tint
-	var box := make_menu_layer("%s WINS" % Players.name_of(winner_id), color)
-	box.custom_minimum_size = Vector2(340, 0)
-	var score := Label.new()
-	score.text = "%s   %d  -  %d   %s" % [Players.name_of(1), int(wins.get(1, 0)),
-		int(wins.get(2, 0)), Players.name_of(2)]
-	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score.add_theme_font_size_override("font_size", 22)
-	box.add_child(score)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 8)
-	box.add_child(spacer)
-	var rematch := make_pause_button("REMATCH", restart_run)
-	box.add_child(rematch)
-	box.add_child(make_pause_button("MAIN MENU", back_to_menu))
-	rematch.grab_focus.call_deferred()
-
-
 func continue_endless() -> void:
 	victory_open = false
 	close_pause()
@@ -989,7 +1290,6 @@ func make_pause_button(text: String, action: Callable) -> Button:
 
 func close_pause() -> void:
 	victory_open = false
-	result_open = false
 	if pause_layer != null:
 		pause_layer.queue_free()
 		pause_layer = null
@@ -1018,7 +1318,6 @@ func quit_game() -> void:
 func choose_mode(mode: int) -> void:
 	button_one.set_pressed_no_signal(mode == 1)
 	button_two.set_pressed_no_signal(mode == 2)
-	button_versus.set_pressed_no_signal(mode == VERSUS_MODE)
 	set_mode(mode)
 
 
@@ -1027,6 +1326,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_F2:
 		Players.count = 3 - Players.count
-		Players.versus = false
 		Players.save_config()
 		get_tree().reload_current_scene()

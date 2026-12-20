@@ -471,11 +471,18 @@ func take_damage(amount: int) -> void:
 
 	if hp == 0:
 		die()
-	elif flinch_count < max_flinches:
+	elif flinch_count < get_effective_flinch_limit():
 		Audio.play("enemy_hit")
 		play_hit()
 	# else: he has flinched too many times in a row, so this hit doesn't
 	# interrupt him (he can finish his attack even if the player spams)
+
+
+func get_effective_flinch_limit() -> int:
+	var run := get_tree().get_first_node_in_group("run")
+	if run != null and int(run.get("phase_index")) < 4:
+		return maxi(int(ceil(float(max_flinches) * 0.5)), 1)
+	return max_flinches
 
 
 ## Aegis shield (put on him by an Aegis Drone, phase 2): it soaks up damage

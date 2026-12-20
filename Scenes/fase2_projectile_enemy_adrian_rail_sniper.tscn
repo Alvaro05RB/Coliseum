@@ -1,0 +1,87 @@
+[gd_scene format=3 uid="uid://c656rx6ycfnp3"]
+
+[ext_resource type="Script" uid="uid://b0g0heax7nhpy" path="res://Scripts/card_projectile.gd" id="1_script"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_add"]
+blend_mode = 1
+
+[sub_resource type="Curve" id="Curve_trail"]
+_data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="Gradient_trail"]
+colors = PackedColorArray(1, 0.35, 0.9, 0.95, 0.7, 0.05, 0.65, 0)
+
+[sub_resource type="Gradient" id="Gradient_sparks"]
+colors = PackedColorArray(1, 0.85, 1, 1, 1, 0.2, 0.75, 0)
+
+[sub_resource type="Gradient" id="Gradient_glow"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_glow"]
+gradient = SubResource("Gradient_glow")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="Gradient" id="Gradient_core"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 0.95, 1, 1, 1, 0.3, 0.85, 1, 0.75, 0.05, 0.55, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_core"]
+gradient = SubResource("Gradient_core")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bolt"]
+size = Vector2(44, 12)
+
+[node name="RailBolt" type="Area2D" unique_id=354050030]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("1_script")
+homing_time = 0.0
+lifetime = 2.5
+wobble_angle = 0.0
+pulse_amount = 0.18
+pulse_speed = 34.0
+trail_length = 18
+impact_color = Color(1, 0.3, 0.85, 1)
+
+[node name="Trail" type="Line2D" parent="." unique_id=813047380]
+material = SubResource("CanvasItemMaterial_add")
+width = 14.0
+width_curve = SubResource("Curve_trail")
+gradient = SubResource("Gradient_trail")
+joint_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="Sparks" type="CPUParticles2D" parent="." unique_id=1621173009]
+material = SubResource("CanvasItemMaterial_add")
+amount = 18
+lifetime = 0.35
+direction = Vector2(-1, 0)
+spread = 22.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 30.0
+initial_velocity_max = 90.0
+scale_amount_min = 1.5
+scale_amount_max = 3.0
+color_ramp = SubResource("Gradient_sparks")
+
+[node name="Glow" type="Sprite2D" parent="." unique_id=1858470058]
+modulate = Color(1, 0.25, 0.8, 0.7)
+material = SubResource("CanvasItemMaterial_add")
+scale = Vector2(1.5, 0.7)
+texture = SubResource("GradientTexture2D_glow")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=541445371]
+material = SubResource("CanvasItemMaterial_add")
+scale = Vector2(0.85, 0.26)
+texture = SubResource("GradientTexture2D_core")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1381030507]
+shape = SubResource("RectangleShape2D_bolt")

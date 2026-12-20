@@ -11,8 +11,7 @@ extends CharacterBody2D
 ##
 ## PHASE 1 (100% - 70%)
 ##   charge    - revs in place (flames flare up: the warning), then rides
-##               across its floor at full speed and skids at the end. Being
-##               run over hurts. The skid is an OPENING: it takes extra damage.
+##               across its floor at full speed. Being run over hurts.
 ##   fireball  - a fireball that GROWS while it flies and then explodes:
 ##               the longer it flew, the bigger the blast (inferno_fireball.gd).
 ##   minigun   - secondary attack: a stream of small fire bullets that sweeps
@@ -49,8 +48,6 @@ const TILE := 64.0
 ## Phase 2 starts at this part of its HP, phase 3 at the next one.
 @export var phase_two_at: float = 0.7
 @export var phase_three_at: float = 0.3
-## Damage taken is multiplied by this while it skids after a charge.
-@export var opening_damage_multiplier: float = 1.25
 
 @export_group("Riding")
 @export var cruise_speed: float = 330.0
@@ -59,8 +56,6 @@ const TILE := 64.0
 @export var cruise_distance: float = 130.0
 ## Seconds of revving before a charge (the warning). Shorter in phase 3.
 @export var rev_time: float = 0.55
-## Seconds of skidding after a charge (the opening).
-@export var skid_time: float = 0.75
 ## Damage of being run over (once per ride).
 @export var ride_damage: int = 130
 ## Seconds between attacks in phases 1, 2 and 3.
@@ -116,7 +111,7 @@ const TINTS := [Color(1, 1, 1), Color(1.15, 0.9, 0.8), Color(1.3, 0.75, 0.6)]
 var max_hp: int = 1800
 var hp: int = 1800
 var phase: int = 1
-## intro, cruise, rev, ride, skid, fireball, minigun, portal_rev, portal_in,
+## intro, cruise, rev, ride, fireball, minigun, portal_rev, portal_in,
 ## portal_travel, slam_rev, slam_air, slam_land, roar, dying
 var state: String = "intro"
 var state_left: float = 0.0
@@ -237,10 +232,6 @@ func _physics_process(delta: float) -> void:
 						start_portal_ride()
 		"ride", "portal_in":
 			update_ride(delta)
-		"skid":
-			velocity.x = move_toward(velocity.x, 0.0, charge_speed / skid_time * delta)
-			if state_left <= 0:
-				end_skid()
 		"fireball":
 			velocity.x = move_toward(velocity.x, 0.0, 1500.0 * delta)
 			face_player()
@@ -442,7 +433,7 @@ func update_ride(delta: float) -> void:
 
 	if state == "portal_in":
 		if entry_portal == null or not is_instance_valid(entry_portal):
-			start_skid()
+			finish_charge()
 			return
 		# Riding into the entry portal: disappear when it reaches it. Also if
 		# it can't get there (a wall, the end of its floor, too slow): it
@@ -458,7 +449,7 @@ func update_ride(delta: float) -> void:
 		if hops_left > 0:
 			hop_into_next_portal()
 		else:
-			start_skid()
+			finish_charge()
 
 
 ## Hurts every player the bike rolls over (once per ride).
@@ -473,16 +464,16 @@ func run_over_players() -> void:
 			target.call("take_damage", ride_damage)
 
 
-func start_skid() -> void:
+func finish_charge() -> void:
+	# End the charge without the old self-stun skid pause.
 	stop_trail()
-	sprite.play("rev")
-	sprite.speed_scale = 0.5
 	Audio.play("boss_slam")
 	close_portals()
-	set_state("skid", skid_time)
+	sprite.speed_scale = 1.0
+	continue_after_charge()
 
 
-func end_skid() -> void:
+func continue_after_charge() -> void:
 	if double_back and is_on_floor():
 		double_back = false
 		face_player()
@@ -705,7 +696,7 @@ func hop_into_next_portal() -> void:
 	hops_left -= 1
 	if not is_instance_valid(exit_portal):
 		hops_left = 0
-		start_skid()
+		finish_charge()
 		return
 	var limits := get_floor_limits(global_position)
 	var x := clampf(global_position.x + ride_dir * 60.0, limits.x, limits.y)
@@ -833,10 +824,7 @@ func land_slam() -> void:
 func take_damage(amount: int) -> void:
 	if is_dead or state in ["intro", "roar", "portal_travel"]:
 		return
-	var damage := amount
-	if state == "skid":
-		damage = int(amount * opening_damage_multiplier)
-	hp = maxi(hp - damage, 0)
+	hp = maxi(hp - amount, 0)
 	# A big hit can't skip a phase: it stops at the next threshold
 	if phase == 1:
 		hp = maxi(hp, int(max_hp * phase_two_at))
