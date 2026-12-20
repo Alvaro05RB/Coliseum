@@ -158,6 +158,15 @@ func _ready() -> void:
 			boss_panels.append(panel)
 	if not Players.loaded:
 		Players.load_config()  # the difficulty picks which records to load
+	if Players.versus:
+		# 1 VS 1 (versus_manager.gd runs the rounds): no phases, enemies,
+		# score or records. Only the banner and the power-up rules are used.
+		running = false
+		state = "versus"
+		for label in [score_label, time_label, best_label]:
+			if label != null:
+				label.visible = false
+		return
 	load_high_scores()
 	start_phase(0, false)
 	update_labels()
@@ -306,6 +315,7 @@ func start_boss_fight() -> void:
 		var boss := scene.instantiate() as Node2D
 		boss.set("boss_name", boss_name)
 		boss.set("hp_multiplier", hp_multiplier)
+		Difficulty.apply_move_speed(boss)
 		if coliseum != null:
 			# Spread them over the top of the arena
 			var area := coliseum.get_inner_rect()
@@ -601,6 +611,8 @@ func get_max_power_ups() -> int:
 
 ## A random power-up kind, with First aid more likely in endless mode.
 func pick_power_up_kind() -> String:
+	if Players.versus:  # no healing in a duel
+		return ["shield", "piercing", "blood_hunt", "explosive"].pick_random()
 	var chance := endless_first_aid_chance if is_endless() else first_aid_chance
 	if randf() < chance + Difficulty.first_aid_chance():
 		return "first_aid"
@@ -657,6 +669,8 @@ func show_floating_points(points: int, where: Vector2) -> void:
 # ---------------------------------------------------------------------------
 
 func update_labels() -> void:
+	if Players.versus:
+		return
 	update_player_labels()
 	if score_label != null:
 		score_label.text = "SCORE  %d" % score

@@ -177,6 +177,7 @@ func spawn_enemy(scene: PackedScene = null) -> Node2D:
 	enemy.position = Vector2.ZERO  # right on the spawner
 	set_enemy_active(enemy, true)
 	apply_hp_multiplier(enemy)
+	Difficulty.apply_move_speed(enemy)  # before reset_enemy, which may cache speed
 	# Enemies with a reset function (like the Orbital Sentinel) get reset
 	if enemy.has_method("reset_enemy"):
 		enemy.call("reset_enemy")

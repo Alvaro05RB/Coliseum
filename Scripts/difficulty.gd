@@ -3,8 +3,8 @@ extends RefCounted
 ## The difficulty chosen in the start menu (saved with the other menu
 ## choices in user://players.cfg, see players.gd).
 ##
-## Normal is the game as designed. Easy and Hard scale it with the table
-## below. Impossible uses even stronger numbers AND turns on a new ability
+## Every difficulty, Normal included, scales the game's base numbers with
+## the table below (Normal is a bit gentler than the raw values). Impossible uses even stronger numbers AND turns on a new ability
 ## for every enemy and boss: their scripts check Difficulty.is_impossible().
 
 enum { EASY, NORMAL, HARD, IMPOSSIBLE }
@@ -17,16 +17,27 @@ const COLORS: Array[Color] = [
 	Color(1.0, 0.3, 0.35),
 ]
 const DESCRIPTIONS: Array[String] = [
-	"Weaker enemies, fewer of them, more healing",
+	"Weaker, slower enemies, fewer of them, more healing",
 	"The coliseum as it was meant to be",
 	"Stronger enemies, more of them, less healing",
 	"Hard, and worse: every enemy and boss has a new ability",
 ]
 
 ## Each knob: one value per difficulty (EASY, NORMAL, HARD, IMPOSSIBLE).
-const DAMAGE_TAKEN: Array[float] = [0.6, 1.0, 1.3, 1.5]
-const ENEMY_HP: Array[float] = [0.8, 1.0, 1.2, 1.35]
-const BOSS_HP: Array[float] = [0.8, 1.0, 1.2, 1.3]
+const DAMAGE_TAKEN: Array[float] = [0.45, 0.9, 1.15, 1.35]
+const ENEMY_HP: Array[float] = [0.65, 0.9, 1.1, 1.25]
+const BOSS_HP: Array[float] = [0.7, 0.9, 1.1, 1.2]
+const MOVE_SPEED: Array[float] = [0.8, 1.0, 1.0, 1.0]
+
+## The walking / flying speeds MOVE_SPEED scales (enemies and bosses).
+## Dashes, jumps (air_speed) and projectiles keep their speed, so jump
+## arcs and attack ranges still work.
+const MOVE_SPEED_PROPERTIES: Array[String] = [
+	"speed", "fly_speed", "walk_speed", "cruise_speed",
+	"rush_start_speed", "rush_speed", "roll_speed",
+	"walk_speed_p1", "walk_speed_p2", "walk_speed_p3",
+	"whirlwind_max_speed", "whirlwind_max_speed_p2", "whirlwind_max_speed_p3",
+]
 const SPAWN_SPEED: Array[float] = [0.8, 1.0, 1.15, 1.3]
 const ARENA_ENEMIES: Array[int] = [-2, 0, 1, 2]
 const ENEMY_CAPS: Array[int] = [0, 0, 0, 1]
@@ -59,6 +70,24 @@ static func enemy_hp() -> float:
 
 static func boss_hp() -> float:
 	return BOSS_HP[level]
+
+
+static func move_speed() -> float:
+	return MOVE_SPEED[level]
+
+
+## Scales an enemy's or boss's movement speeds by move_speed(). The original
+## values are remembered, so a pooled enemy that respawns doesn't stack it.
+static func apply_move_speed(node: Node) -> void:
+	var base: Dictionary = node.get_meta("base_move_speeds", {})
+	for property in MOVE_SPEED_PROPERTIES:
+		var value = node.get(property)
+		if not (value is float):
+			continue
+		if not base.has(property):
+			base[property] = value
+		node.set(property, float(base[property]) * move_speed())
+	node.set_meta("base_move_speeds", base)
 
 
 static func spawn_speed() -> float:

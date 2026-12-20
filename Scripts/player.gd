@@ -189,6 +189,8 @@ var blood_sparkle_colors: Gradient = null
 var history: Array = []
 var clock: float = 0.0  # seconds since the game started (for the snapshots)
 var rewind_cooldown_left: float = 0.0
+## 1 VS 1: true during a round's countdown (he can't move or attack).
+var frozen: bool = false
 
 
 func _ready() -> void:
@@ -217,6 +219,11 @@ func _ready() -> void:
 	sprite.animation_finished.connect(_on_animation_finished)
 	sprite.frame_changed.connect(_on_frame_changed)
 
+	# 1 VS 1: the sword and the Melee dash also hit players (layer 2)
+	if Players.versus:
+		sword_hitbox.set_collision_mask_value(2, true)
+		dash_hitbox.set_collision_mask_value(2, true)
+
 
 func _physics_process(delta: float) -> void:
 	update_pad()
@@ -224,10 +231,13 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
-	if is_dead:
+	if is_dead or frozen:
 		velocity.x = 0
 		move_and_slide()
-		update_revive(delta)
+		if is_dead and not Players.versus:  # no revives in a duel
+			update_revive(delta)
+		elif frozen and is_on_floor():
+			play_action("Idle")
 		return
 
 	# Rewind: remember this moment, move the shadow, maybe go back in time
@@ -274,7 +284,6 @@ func _physics_process(delta: float) -> void:
 # Animation
 # ---------------------------------------------------------------------------
 
-const PAD_BUTTONS := {"jump": JOY_BUTTON_A, "dash": JOY_BUTTON_B, "attack": JOY_BUTTON_X, "rewind": JOY_BUTTON_Y}
 var pad_now: Dictionary = {}
 var pad_before: Dictionary = {}
 
@@ -284,8 +293,9 @@ var pad_before: Dictionary = {}
 func update_pad() -> void:
 	pad_before = pad_now.duplicate()
 	var device := Players.pad_for(player_id)
-	for key in PAD_BUTTONS:
-		pad_now[key] = device >= 0 and Input.is_joy_button_pressed(device, PAD_BUTTONS[key])
+	var buttons: Dictionary = Players.pad_buttons[player_id]  # set in CONTROLS
+	for key in buttons:
+		pad_now[key] = device >= 0 and Input.is_joy_button_pressed(device, buttons[key])
 
 
 func just_pressed(action: String) -> bool:
@@ -357,6 +367,8 @@ func _on_animation_finished() -> void:
 	elif is_playing_action("Hit"):
 		is_hurt = false
 	elif is_playing_action("Die"):
+		if Players.versus:
+			return  # the versus manager starts the next round
 		# Wait a moment and restart the level
 		await get_tree().create_timer(1.5, false).timeout  # waits while paused
 		if not is_inside_tree():
@@ -444,7 +456,7 @@ func end_dash() -> void:
 ## once per dash (dash_hit_list remembers who was already hit).
 func damage_dashed_enemies() -> void:
 	for body in dash_hitbox.get_overlapping_bodies():
-		if dash_hit_list.has(body) or not body.has_method("take_damage"):
+		if body == self or dash_hit_list.has(body) or not body.has_method("take_damage"):
 			continue
 		if not Coliseum.reaches(self, global_position, body):
 			continue  # behind a wall (not added to the list: it can still be hit)
@@ -519,6 +531,12 @@ func shoot_bolt() -> void:
 	get_parent().add_child(bolt)
 	bolt.global_position = global_position + Vector2(muzzle_offset.x * facing, muzzle_offset.y)
 	bolt.set("owner_id", player_id)
+	if Players.versus:
+		# It can hit the other player (layer 2), never the one who shot it,
+		# and the other player's sword can delete it
+		(bolt as Area2D).set_collision_mask_value(2, true)
+		(bolt.get("hit_targets") as Array).append(self)
+		bolt.add_to_group("player_shots")
 	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, ranged_damage)
 	Audio.play("bolt_shoot")
 	if piercing_time_left > 0:
@@ -606,10 +624,22 @@ func hit_enemies() -> void:
 
 ## Enemy shots that can be hit back with the sword (the Rail Sniper's slug):
 ## the swing sends the ones close to the sword back at the enemies.
+## 1 VS 1: the swing also deletes the other player's bolts close to the sword.
 func parry_shots() -> void:
 	for shot in get_tree().get_nodes_in_group("parryable"):
 		if shot.global_position.distance_to(sword_hitbox.global_position) <= parry_reach:
 			shot.call("parry", self)
+	if not Players.versus:
+		return
+	var deleted := false
+	for shot in get_tree().get_nodes_in_group("player_shots"):
+		if shot.get("owner_id") == player_id or shot.is_queued_for_deletion():
+			continue
+		if shot.global_position.distance_to(sword_hitbox.global_position) <= parry_reach:
+			shot.call("explode")
+			deleted = true
+	if deleted:
+		Audio.play("sword_hit")
 
 
 # ---------------------------------------------------------------------------
@@ -626,7 +656,8 @@ func take_damage(amount: int) -> void:
 	if shield_hits > 0:
 		block_with_shield()
 		return
-	amount = maxi(1, roundi(amount * Difficulty.damage_taken()))
+	var multiplier := Players.VERSUS_DAMAGE if Players.versus else Difficulty.damage_taken()
+	amount = maxi(1, roundi(amount * multiplier))
 	hp = maxi(hp - amount, 0)
 	update_hp_bar()
 
@@ -728,6 +759,38 @@ func revive() -> void:
 	play_action("Idle")
 	Audio.play("powerup")
 	spawn_hit_flash(sprite.global_position, Color(0.4, 1.0, 0.5, 0.8))
+	clear_rewind_history()
+	update_hp_bar()
+
+
+## 1 VS 1: a new round. Full HP, sword in hand, no buffs, standing at "where"
+## looking towards "face".
+func reset_for_round(where: Vector2, face: int) -> void:
+	if is_dashing:
+		end_dash()
+	is_dead = false
+	revive_progress = 0.0
+	revive_label.visible = false
+	is_attacking = false
+	is_hurt = false
+	grace_time_left = 0.0
+	dash_cooldown_left = 0.0
+	can_air_dash = true
+	shield_hits = 0
+	shield_grace_left = 0.0
+	piercing_time_left = 0.0
+	blood_hunt_time_left = 0.0
+	explosive_time_left = 0.0
+	rewind_cooldown_left = 0.0
+	form = "Melee"
+	global_position = where
+	velocity = Vector2.ZERO
+	hp = max_hp
+	sprite.modulate = Color.WHITE
+	sprite.scale = Vector2.ONE
+	sword_aura.visible = true
+	set_facing(face)
+	play_action("Idle")
 	clear_rewind_history()
 	update_hp_bar()
 
@@ -962,6 +1025,8 @@ func explosive_hit(target: Node2D, damage: int) -> void:
 	# Ground enemies are in "enemies", flying ones (and bosses) in "flying_enemies"
 	var others := get_tree().get_nodes_in_group("enemies")
 	others.append_array(get_tree().get_nodes_in_group("flying_enemies"))
+	if Players.versus:
+		others.append_array(Players.opponents_of(self))
 	for enemy in others:
 		if enemy == target or not enemy.visible or enemy.get("is_dead"):
 			continue  # pooled enemies are hidden
@@ -1020,6 +1085,8 @@ func rewind_explosion(centre: Vector2) -> void:
 	# Ground enemies are in the "enemies" group, flying ones in "flying_enemies"
 	var targets := get_tree().get_nodes_in_group("enemies")
 	targets.append_array(get_tree().get_nodes_in_group("flying_enemies"))
+	if Players.versus:
+		targets.append_array(Players.opponents_of(self))
 	for enemy in targets:
 		# Enemies waiting in a spawner's pool are hidden: skip them
 		if not enemy.visible or not enemy.has_method("take_damage"):

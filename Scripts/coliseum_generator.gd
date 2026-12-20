@@ -541,6 +541,8 @@ func get_solid_tile(x: int, y: int) -> Vector2i:
 func choose_spawner_cells() -> void:
 	ground_spawner_cells = []
 	air_spawner_cells = []
+	if Players.versus:
+		return  # 1 VS 1: no enemies, so no spawners (and none to move)
 	var player_x := get_spawn_cell().x  # the player starts here
 
 	for i in ground_spawner_count:
@@ -791,6 +793,22 @@ func get_grid_offset() -> Vector2:
 ## raised so the feet touch the floor. The spawn zone is always kept clear.
 func get_spawn_position() -> Vector2:
 	return to_global(Vector2(0, -player_feet_offset))
+
+
+## 1 VS 1: where a player starts a round. side -1 = left (P1), 1 = right
+## (P2): the reachable floor spot closest to a quarter of the way in.
+func get_versus_spawn(side: int) -> Vector2:
+	var floor_y := get_spawn_cell().y
+	var wanted_x := int(width * (0.25 if side < 0 else 0.75))
+	var best := Vector2i(-1, -1)
+	for cell in reachable:
+		if cell.y != floor_y:
+			continue
+		if best.x == -1 or absi(cell.x - wanted_x) < absi(best.x - wanted_x):
+			best = cell
+	if best.x == -1:
+		return get_spawn_position() + Vector2(300.0 * side, 0)
+	return cell_to_world(best) - Vector2(0, player_feet_offset)
 
 
 func place_player() -> void:
