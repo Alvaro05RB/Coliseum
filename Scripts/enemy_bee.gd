@@ -247,9 +247,10 @@ func _on_animation_finished() -> void:
 	if sprite.animation == "hit" and state == "approach":
 		sprite.play("fly")
 	elif sprite.animation == "death":
-		await get_tree().create_timer(0.2).timeout
-		if not is_inside_tree():
-			return  # the level was reloaded while waiting
+		await get_tree().create_timer(0.2, false).timeout
+		# Level reloaded, or wiped and reused from the pool while it waited
+		if not is_inside_tree() or not is_dead:
+			return
 		if is_instance_valid(spawner):
 			spawner.call("release", self)
 		else:

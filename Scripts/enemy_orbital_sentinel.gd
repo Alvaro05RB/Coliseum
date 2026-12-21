@@ -110,25 +110,25 @@ func play_attack_burst(shots: int = 3, shot_interval: float = 0.14) -> void:
 		if not _is_burst_active(token):
 			return
 		sprite.frame = step[0]
-		await get_tree().create_timer(step[1]).timeout
+		await get_tree().create_timer(step[1], false).timeout
 	for i in range(shots):
 		if not _is_burst_active(token):
 			return
 		sprite.frame = attack_fire_frame
 		_apply_fire_recoil()
 		attack_fired.emit(muzzle.global_position, facing_direction)
-		await get_tree().create_timer(0.16).timeout
+		await get_tree().create_timer(0.16, false).timeout
 		if i < shots - 1:
 			if not _is_burst_active(token):
 				return
 			sprite.frame = 2
-			await get_tree().create_timer(maxf(0.05, shot_interval)).timeout
+			await get_tree().create_timer(maxf(0.05, shot_interval), false).timeout
 	var post_steps: Array = [[4, 0.16], [5, 0.10]]
 	for step in post_steps:
 		if not _is_burst_active(token):
 			return
 		sprite.frame = step[0]
-		await get_tree().create_timer(step[1]).timeout
+		await get_tree().create_timer(step[1], false).timeout
 	if not _is_burst_active(token):
 		return
 	_in_burst = false

@@ -716,7 +716,7 @@ func hop_into_next_portal() -> void:
 
 ## Closes a portal after a moment (the boss has just come out of it).
 func close_later(portal: Node2D, seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
+	await get_tree().create_timer(seconds, false).timeout
 	if is_instance_valid(portal) and not portal.is_queued_for_deletion():
 		portal.call("close")
 
@@ -894,14 +894,14 @@ func die() -> void:
 
 	for i in 6:
 		spawn_explosion(global_position + Vector2(randf_range(-80, 80), randf_range(-140, -20)), 2.5)
-		await get_tree().create_timer(0.22).timeout
+		await get_tree().create_timer(0.22, false).timeout
 		if not is_inside_tree():
 			return
 	sprite.play("death")  # the bike explodes, then the burning wreck
 	spawn_explosion(global_position + Vector2(0, -60), 6.0)
 	if boss_panel != null:
 		boss_panel.create_tween().tween_property(boss_panel, "modulate:a", 0.0, 0.6)
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(1.6, false).timeout
 	if not is_inside_tree():
 		return
 	var tween := create_tween()

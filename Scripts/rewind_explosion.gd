@@ -43,5 +43,5 @@ func _ready() -> void:
 		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	ring_tween.tween_property(ring, "modulate:a", 0.0, 0.25)
 
-	await get_tree().create_timer(embers.lifetime + 0.2).timeout
+	await get_tree().create_timer(embers.lifetime + 0.2, false).timeout
 	queue_free()

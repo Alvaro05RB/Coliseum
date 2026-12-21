@@ -568,12 +568,12 @@ func die() -> void:
 
 	for i in 5:
 		spawn_explosion(global_position + Vector2(randf_range(-70, 70), randf_range(-150, -20)), 2.5)
-		await get_tree().create_timer(0.22).timeout
+		await get_tree().create_timer(0.22, false).timeout
 		if not is_inside_tree():
 			return
 	if boss_panel != null:
 		boss_panel.create_tween().tween_property(boss_panel, "modulate:a", 0.0, 0.6)
-	await get_tree().create_timer(1.2).timeout
+	await get_tree().create_timer(1.2, false).timeout
 	if not is_inside_tree():
 		return
 	var tween := create_tween()

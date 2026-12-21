@@ -121,7 +121,7 @@ func warp(boss: CharacterBody2D, to: Vector2, color: Color, on_arrive: Callable)
 	boss.visible = false
 	boss.velocity = Vector2.ZERO
 	boss.set_physics_process(false)
-	await tree.create_timer(warn_time).timeout
+	await tree.create_timer(warn_time, false).timeout
 	if not is_instance_valid(boss):
 		return
 	boss.global_position = to + Vector2(0, -2)

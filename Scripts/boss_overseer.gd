@@ -253,10 +253,10 @@ func attack_beams() -> void:
 		if Difficulty.is_impossible() and phase == 2:
 			# IMPOSSIBLE: each beam is followed by one where the player went
 			get_tree().create_timer(0.4, false).timeout.connect(spawn_follow_beam)
-		await get_tree().create_timer(0.35).timeout
+		await get_tree().create_timer(0.35, false).timeout
 		if not is_inside_tree() or is_dead:
 			return
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(1.0, false).timeout
 	if is_inside_tree() and not is_dead and state == "beams":
 		start_hover()
 
@@ -270,7 +270,7 @@ func attack_orbs() -> void:
 		var aim := (player.global_position - muzzle.global_position).normalized()
 		spawn_bolt(aim.rotated(randf_range(-0.6, 0.6)), 190.0, orb_damage, true)
 		Audio.play("plasma_shot")
-		await get_tree().create_timer(0.35).timeout
+		await get_tree().create_timer(0.35, false).timeout
 		if not is_inside_tree() or is_dead:
 			return
 	if state == "orbs":
@@ -409,13 +409,13 @@ func die() -> void:
 
 	for i in 7:
 		spawn_explosion(global_position + Vector2(randf_range(-90, 90), randf_range(-70, 70)), 2.5)
-		await get_tree().create_timer(0.25).timeout
+		await get_tree().create_timer(0.25, false).timeout
 		if not is_inside_tree():
 			return
 	spawn_explosion(global_position, 6.0)  # the final big one
 	if boss_panel != null:
 		boss_panel.create_tween().tween_property(boss_panel, "modulate:a", 0.0, 0.6)
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(0.6, false).timeout
 	queue_free()
 
 

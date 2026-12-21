@@ -434,10 +434,12 @@ func _release_after_delay() -> void:
 	var tw := create_tween()
 	tw.tween_property(visual_root, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.08)
 	tw.tween_property(visual_root, "modulate:a", 0.0, 0.24)
-	await get_tree().create_timer(0.35).timeout
+	await get_tree().create_timer(0.35, false).timeout
 	if not is_inside_tree():
 		return
 	visual_root.modulate = Color.WHITE
+	if not is_dead:
+		return  # wiped and reused from the pool while it waited
 	if is_instance_valid(spawner):
 		spawner.call("release", self)
 	else:

@@ -1022,12 +1022,7 @@ func explosive_hit(target: Node2D, damage: int) -> void:
 		centre = target.call("get_body_centre")
 	var splash := maxi(int(damage * explosive_damage_fraction), 1)
 
-	# Ground enemies are in "enemies", flying ones (and bosses) in "flying_enemies"
-	var others := get_tree().get_nodes_in_group("enemies")
-	others.append_array(get_tree().get_nodes_in_group("flying_enemies"))
-	if Players.versus:
-		others.append_array(Players.opponents_of(self))
-	for enemy in others:
+	for enemy in get_blast_targets():
 		if enemy == target or not enemy.visible or enemy.get("is_dead"):
 			continue  # pooled enemies are hidden
 		if not enemy.has_method("take_damage"):
@@ -1078,18 +1073,27 @@ func update_buff_bar(bar: ProgressBar, value: float, max_value: float, useful: b
 	bar.value = value
 
 
+## Everything an explosion of this player can hurt, each one once: ground
+## enemies ("enemies"), flying ones and bosses ("flying_enemies"; some
+## flyers are in both groups) and, in a 1 VS 1, the other player.
+func get_blast_targets() -> Array:
+	var targets: Array = []
+	for group in ["enemies", "flying_enemies"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if not targets.has(node):
+				targets.append(node)
+	if Players.versus:
+		targets.append_array(Players.opponents_of(self))
+	return targets
+
+
 ## Deals rewind_damage to every enemy closer than rewind_radius to "centre"
 ## and shows the explosion effect (its ring grows to that same radius).
 func rewind_explosion(centre: Vector2) -> void:
 	Audio.play("explosion")
-	# Ground enemies are in the "enemies" group, flying ones in "flying_enemies"
-	var targets := get_tree().get_nodes_in_group("enemies")
-	targets.append_array(get_tree().get_nodes_in_group("flying_enemies"))
-	if Players.versus:
-		targets.append_array(Players.opponents_of(self))
-	for enemy in targets:
+	for enemy in get_blast_targets():
 		# Enemies waiting in a spawner's pool are hidden: skip them
-		if not enemy.visible or not enemy.has_method("take_damage"):
+		if not enemy.visible or enemy.get("is_dead") or not enemy.has_method("take_damage"):
 			continue
 		# Measure to the middle of the body (ground enemies' origin is the feet)
 		var body_position: Vector2 = enemy.global_position

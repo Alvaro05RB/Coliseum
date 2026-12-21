@@ -1228,13 +1228,13 @@ func die() -> void:
 	get_tree().call_group("run", "boss_defeated", score_value, global_position)
 	for i in 8:
 		spawn_explosion(get_body_centre() + Vector2(randf_range(-90, 90), randf_range(-90, 70)), 2.5)
-		await get_tree().create_timer(0.2).timeout
+		await get_tree().create_timer(0.2, false).timeout
 		if not is_inside_tree():
 			return
 	spawn_explosion(get_body_centre(), 6.0)
 	if boss_panel != null:
 		boss_panel.create_tween().tween_property(boss_panel, "modulate:a", 0.0, 0.6)
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.7, false).timeout
 	queue_free()
 
 

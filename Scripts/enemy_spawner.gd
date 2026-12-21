@@ -130,7 +130,7 @@ func summon(scene: PackedScene) -> void:
 	is_summoning = true
 	show_effect()
 	Audio.play("summon")
-	await get_tree().create_timer(summon_time).timeout
+	await get_tree().create_timer(summon_time, false).timeout
 	is_summoning = false
 
 	# While we waited, the spawner may have left the game (the level reloads

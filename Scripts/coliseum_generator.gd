@@ -543,25 +543,25 @@ func choose_spawner_cells() -> void:
 	air_spawner_cells = []
 	if Players.versus:
 		return  # 1 VS 1: no enemies, so no spawners (and none to move)
-	var player_x := get_spawn_cell().x  # the player starts here
+	var player_xs: Array = [get_spawn_cell().x]  # the players start here
 
 	for i in ground_spawner_count:
-		var cell := pick_ground_spawner_cell(player_x, Vector2i(-100, -100))
+		var cell := pick_ground_spawner_cell(player_xs, Vector2i(-100, -100))
 		if cell.x != -1:
 			ground_spawner_cells.append(cell)
 	for i in air_spawner_count:
-		var cell := pick_air_spawner_cell(player_x, Vector2i(-100, -100))
+		var cell := pick_air_spawner_cell(player_xs, Vector2i(-100, -100))
 		if cell.x != -1:
 			air_spawner_cells.append(cell)
 
 
 ## A random reachable floor/platform spot for a ground spawner, far from the
-## player's column, from other spawners and from "avoid_cell".
+## players' columns ("player_xs"), from other spawners and from "avoid_cell".
 ## Returns (-1, -1) if none was found.
-func pick_ground_spawner_cell(player_x: int, avoid_cell: Vector2i) -> Vector2i:
+func pick_ground_spawner_cell(player_xs: Array, avoid_cell: Vector2i) -> Vector2i:
 	var candidates: Array = []
 	for cell in reachable:
-		if absi(cell.x - player_x) >= spawner_min_distance_to_player:
+		if is_far_from_players(cell.x, player_xs):
 			candidates.append(cell)
 	if candidates.is_empty():
 		return Vector2i(-1, -1)
@@ -575,16 +575,25 @@ func pick_ground_spawner_cell(player_x: int, avoid_cell: Vector2i) -> Vector2i:
 
 ## A random spot in open air (3x3 empty area) in the upper part of the
 ## arena for an air spawner. Same rules as pick_ground_spawner_cell().
-func pick_air_spawner_cell(player_x: int, avoid_cell: Vector2i) -> Vector2i:
+func pick_air_spawner_cell(player_xs: Array, avoid_cell: Vector2i) -> Vector2i:
 	for tries in 100:
 		var cell := Vector2i(rng.randi_range(2, width - 3), rng.randi_range(2, int(height / 2.0)))
-		if absi(cell.x - player_x) < spawner_min_distance_to_player:
+		if not is_far_from_players(cell.x, player_xs):
 			continue
 		if not is_area_empty(cell.x - 1, cell.y - 1, cell.x + 1, cell.y + 1):
 			continue
 		if is_far_from_spawners(cell) and not is_near(cell, avoid_cell):
 			return cell
 	return Vector2i(-1, -1)
+
+
+## True if column "x" is at least spawner_min_distance_to_player tiles from
+## every column in "player_xs".
+func is_far_from_players(x: int, player_xs: Array) -> bool:
+	for player_x in player_xs:
+		if absi(x - int(player_x)) < spawner_min_distance_to_player:
+			return false
+	return true
 
 
 ## True if no other spawner is within 4 tiles of this cell.
@@ -720,10 +729,10 @@ func get_power_up_interval() -> float:
 
 
 ## Retires "spawners_to_move" random spawners and creates new ones of the
-## same type (ground or air) somewhere else, away from the player.
+## same type (ground or air) somewhere else, away from the players.
 func relocate_spawners() -> void:
 	var movable := get_working_spawners()
-	var player_x := get_player_cell_x()
+	var player_xs := get_player_cells_x()
 
 	for i in mini(spawners_to_move, movable.size()):
 		var old: Node2D = movable.pop_at(rng.randi_range(0, movable.size() - 1))
@@ -739,9 +748,9 @@ func relocate_spawners() -> void:
 		# Create the new one somewhere else
 		var new_cell := Vector2i(-1, -1)
 		if is_air:
-			new_cell = pick_air_spawner_cell(player_x, old_cell)
+			new_cell = pick_air_spawner_cell(player_xs, old_cell)
 		else:
-			new_cell = pick_ground_spawner_cell(player_x, old_cell)
+			new_cell = pick_ground_spawner_cell(player_xs, old_cell)
 		if new_cell.x == -1:
 			continue  # no good spot this time: one spawner less until next time
 
@@ -768,11 +777,18 @@ func get_working_spawners() -> Array:
 	return result
 
 
-## Column where the player is now (or the starting column if there is none).
-func get_player_cell_x() -> int:
-	if player == null:
-		return get_spawn_cell().x
-	return world_to_cell(player.global_position).x
+## Columns where the living players are now (all of them if nobody is
+## alive, the starting column if there are none).
+func get_player_cells_x() -> Array:
+	var columns: Array = []
+	var players := Players.alive(get_tree())
+	if players.is_empty():
+		players = get_tree().get_nodes_in_group("player")
+	for p in players:
+		columns.append(world_to_cell((p as Node2D).global_position).x)
+	if columns.is_empty():
+		columns.append(get_spawn_cell().x)
+	return columns
 
 
 # ---------------------------------------------------------------------------

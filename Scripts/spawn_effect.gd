@@ -23,7 +23,7 @@ func _ready() -> void:
 	tween.tween_callback(burst)
 	tween.tween_property(beam, "scale", Vector2(0.0, beam_scale_y), 0.25)
 
-	await get_tree().create_timer(1.4).timeout
+	await get_tree().create_timer(1.4, false).timeout
 	queue_free()
 
 

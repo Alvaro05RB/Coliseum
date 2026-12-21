@@ -378,7 +378,7 @@ func boss_defeated(points: int, where: Vector2) -> void:
 ## screen (from there the player can keep going in endless mode).
 func finish_run() -> void:
 	state = "victory"
-	await get_tree().create_timer(victory_delay).timeout
+	await get_tree().create_timer(victory_delay, false).timeout
 	if not is_inside_tree() or state != "victory":
 		return
 	var record := score > best_score or time_survived > best_time

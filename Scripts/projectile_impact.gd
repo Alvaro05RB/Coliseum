@@ -16,5 +16,5 @@ func _ready() -> void:
 	tween.tween_property(flash, "scale", Vector2(1.6, 1.6), 0.25)
 	tween.tween_property(flash, "modulate:a", 0.0, 0.25)
 
-	await get_tree().create_timer(burst.lifetime + 0.1).timeout
+	await get_tree().create_timer(burst.lifetime + 0.1, false).timeout
 	queue_free()

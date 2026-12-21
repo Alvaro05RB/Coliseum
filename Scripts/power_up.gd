@@ -8,7 +8,8 @@ extends Area2D
 ##   shield      - Magic shield: blocks the next 2 hits
 ##   first_aid   - First aid: heals 25% of max HP
 ##   piercing    - Piercing shots: Ranged bolts go through every enemy (10 s)
-##   blood_hunt  - Blood hunt: Melee heals 50% of the damage done (10 s)
+##   blood_hunt  - Blood hunt: Melee heals 75% of the damage done and
+##                 swings 50% faster (10 s)
 ##   explosive   - Explosive hits: Melee and Ranged hits explode, hurting
 ##                 the enemies around the target (10 s)
 
@@ -61,6 +62,8 @@ func _process(delta: float) -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if is_queued_for_deletion() or not body.has_method("apply_power_up"):
 		return
+	if body.get("is_dead"):
+		return  # a fallen co-op partner doesn't use it up
 	body.call("apply_power_up", kind)
 
 	if pickup_effect_scene != null:

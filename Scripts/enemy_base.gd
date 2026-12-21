@@ -443,9 +443,10 @@ func _on_animation_finished() -> void:
 		is_hurt = false
 	elif sprite.animation == "death":
 		# Leave the body on the floor for a moment, then back to the pool
-		await get_tree().create_timer(1.0).timeout
-		if not is_inside_tree():
-			return  # the level was reloaded while waiting
+		await get_tree().create_timer(1.0, false).timeout
+		# Level reloaded, or wiped and reused from the pool while it waited
+		if not is_inside_tree() or not is_dead:
+			return
 		if is_instance_valid(spawner):
 			spawner.call("release", self)
 		else:

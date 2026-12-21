@@ -84,8 +84,9 @@ func _on_animation_finished() -> void:
 	if sprite.animation == "hit":
 		is_hurt = false
 	elif sprite.animation == "death":
-		await get_tree().create_timer(1.0).timeout
-		if not is_inside_tree():
+		await get_tree().create_timer(1.0, false).timeout
+		# Level reloaded, or wiped and reused from the pool while it waited
+		if not is_inside_tree() or not is_dead:
 			return
 		if is_instance_valid(spawner):
 			spawner.call("release", self)
@@ -214,7 +215,7 @@ func play_hit() -> void:
 
 
 func _end_hit_after_delay() -> void:
-	await get_tree().create_timer(0.16).timeout
+	await get_tree().create_timer(0.16, false).timeout
 	if is_inside_tree() and not is_dead:
 		is_hurt = false
 
@@ -241,11 +242,13 @@ func _release_after_delay() -> void:
 	if target_node != null:
 		var tw := create_tween()
 		tw.tween_property(target_node, "modulate:a", 0.0, 0.3)
-	await get_tree().create_timer(0.35).timeout
+	await get_tree().create_timer(0.35, false).timeout
 	if not is_inside_tree():
 		return
 	if target_node != null:
 		target_node.modulate.a = 1.0
+	if not is_dead:
+		return  # wiped and reused from the pool while it waited
 	if is_instance_valid(spawner):
 		spawner.call("release", self)
 	else:
