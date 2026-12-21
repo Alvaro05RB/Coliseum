@@ -33,6 +33,13 @@ extends CharacterBody2D
 @export var acceleration: float = 1.8
 ## How far above the player it likes to float.
 @export var hover_height: float = 220.0
+## Speed (pixels/second) of its entrance from the top of the arena, so it
+## comes into view quickly instead of drifting down off-screen.
+@export var intro_speed: float = 650.0
+## The entrance ends this close (pixels) to its hover spot, or after
+## intro_max_time seconds.
+@export var intro_arrive_distance: float = 80.0
+@export var intro_max_time: float = 4.0
 
 @export_group("Attacks")
 @export var bolt_scene: PackedScene = preload("res://Scenes/plasma_bolt.tscn")
@@ -106,7 +113,7 @@ func _ready() -> void:
 	sprite.frame_changed.connect(_on_frame_changed)
 	sprite.play("fly")
 	state = "intro"
-	state_time_left = 2.0  # flies down into the arena first
+	state_time_left = intro_max_time  # flies down into the arena first
 
 
 # ---------------------------------------------------------------------------
@@ -134,8 +141,9 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		"intro":
-			float_towards(get_hover_target(), delta)
-			if state_time_left <= 0:
+			var target := get_hover_target()
+			float_towards(target, delta, intro_speed, acceleration * 2.5)
+			if global_position.distance_to(target) < intro_arrive_distance or state_time_left <= 0:
 				start_hover()
 		"hover":
 			float_towards(get_hover_target(), delta)
@@ -164,9 +172,14 @@ func get_hover_target() -> Vector2:
 
 
 ## Smooth, heavy movement: changes its velocity a little each frame.
-func float_towards(target: Vector2, delta: float) -> void:
-	var wanted := (target - global_position).limit_length(fly_speed)
-	velocity = velocity.lerp(wanted, acceleration * delta)
+## "speed" and "accel" default to fly_speed and acceleration.
+func float_towards(target: Vector2, delta: float, speed: float = -1.0, accel: float = -1.0) -> void:
+	if speed < 0.0:
+		speed = fly_speed
+	if accel < 0.0:
+		accel = acceleration
+	var wanted := (target - global_position).limit_length(speed)
+	velocity = velocity.lerp(wanted, accel * delta)
 
 
 func keep_inside_coliseum() -> void:

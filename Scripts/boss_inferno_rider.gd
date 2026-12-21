@@ -94,6 +94,9 @@ const TILE := 64.0
 @export var chase_distance: float = 620.0
 ## Seconds the exit portal is shown when chasing (shorter: it's a pursuit).
 @export var chase_warning: float = 0.6
+## Entrance: seconds its first portal (next to the player) is shown before
+## it rides out of it.
+@export var entrance_warning: float = 1.0
 
 @export_group("Safety")
 ## No state but dying lasts longer than this (seconds): it resets to riding.
@@ -188,6 +191,34 @@ func _ready() -> void:
 	sprite.play("ride")
 	sprite.speed_scale = 0.4
 	set_state("intro", 1.6)
+	# Entrance: it rides out of a fire portal next to the player. Hidden
+	# until then; the portal opens next frame (the scene is still adding it)
+	visible = false
+	collision_layer = 0
+	start_entrance.call_deferred()
+
+
+## Opens the entrance portal near the player (shown for entrance_warning
+## seconds, then emerge() bursts out of it riding at them). With no room
+## for a portal anywhere it drops in from the top of the arena instead.
+func start_entrance() -> void:
+	if not is_inside_tree() or is_dead:
+		return
+	var spot := Vector2.INF
+	if player != null and is_instance_valid(player) and coliseum != null:
+		spot = pick_exit_spot(global_position)
+	if spot == Vector2.INF:
+		visible = true
+		collision_layer = 4
+		return
+	hops_left = 0
+	warning_now = entrance_warning
+	exit_portal = spawn_portal(spot)
+	exit_position = spot
+	global_position = spot + Vector2(0, -2)
+	velocity = Vector2.ZERO
+	Audio.play("boss_charge")
+	set_state("portal_travel", entrance_warning)
 
 
 # ---------------------------------------------------------------------------

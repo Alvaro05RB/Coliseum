@@ -128,6 +128,11 @@ const ACT_COLORS := {1: Color(1.0, 0.45, 0.45), 2: Color(0.5, 0.95, 1.0), 3: Col
 @export var leap_radius: float = 120.0
 @export var leap_windup: float = 0.45
 @export var leap_time: float = 0.5
+## Entrance: it waits above the arena this long while the red circle marks
+## where it will land (longer than a normal leap: nobody saw it coming),
+## then leap-slams down onto that spot in entrance_leap_time seconds.
+@export var entrance_windup: float = 0.9
+@export var entrance_leap_time: float = 0.65
 @export var shockwave_damage: int = 100
 @export var shockwave_speed: float = 720.0
 @export var shockwave_height: float = 55.0
@@ -210,6 +215,8 @@ var dash_y: float = 0.0          # the surface the dash runs on
 var ghost: Dictionary = {}        # the act 1 afterimage dash
 var leap_from := Vector2.ZERO
 var leap_to := Vector2.ZERO
+var entering: bool = true         # its first leap is the entrance
+var entrance_aimed: bool = false  # leap_to is set for the entrance
 var aim_point := Vector2.ZERO
 var target_velocity := Vector2.ZERO
 var shots_left: int = 0
@@ -257,11 +264,14 @@ func _ready() -> void:
 		boss_bar = boss_panel.get_node("Bar") as ProgressBar
 	update_boss_bar()
 
+	# Entrance: a leap slam from above the arena onto the player's spot
 	set_facing(1)
-	airborne = true  # it drops into the arena
-	set_state("intro", 99.0)
+	airborne = true
+	set_state("intro", entrance_windup)
 	play("leap")
 	sprite.frame = 4
+	if player != null:
+		aim_entrance()
 
 
 ## The sheet cut into animations (only the first Apex does the work).
@@ -383,16 +393,18 @@ func _physics_process(delta: float) -> void:
 		"volley":
 			update_volley(delta)
 
-	if not flying and state != "leap_air" and state != "dive" and state != "dash":
+	if not flying and state != "intro" and state != "leap_air" and state != "dive" and state != "dash":
 		apply_ground(delta)
 	keep_inside_arena()
 	check_contact_damage(delta)
 
 
 ## Feet on the ground (floor, pillar or platform): falls with gravity off
-## edges, steps up onto low pillars.
+## edges, steps up onto low pillars. Never while falling: then only ground
+## at or below its feet counts (it drops in just under the ceiling, which
+## would otherwise count as a pillar to step up onto).
 func apply_ground(delta: float) -> void:
-	var ground := floor_y_at(global_position.x)
+	var ground := floor_y_at(global_position.x, INF, 0.0 if airborne else 124.0)
 	if global_position.y < ground - 1.0:
 		airborne = true
 		velocity.y += gravity * delta
@@ -481,22 +493,28 @@ func arena_x(x: float) -> float:
 
 
 func on_landed() -> void:
-	if state == "intro":
-		Audio.play("boss_slam")
-		Audio.play("boss_roar")
-		shake(10.0, 0.5)
-		play("slam")
-		state_time = 0.0
-		state_length = 1.6  # roars a moment, then fights
-	elif state == "transform":
-		pass
-	else:
+	if state != "transform":
 		play("idle_blade")
 
 
+## Where the entrance leap lands: under the player, like a normal leap.
+func aim_entrance() -> void:
+	leap_to = Vector2(arena_x(player.global_position.x), 0.0)
+	leap_to.y = player_ground_y()
+	face(leap_to.x)
+	entrance_aimed = true
+
+
+## Entrance: waits above the arena (it can't be hurt yet) while the red
+## circle marks the landing spot, then leap-slams down onto it.
 func update_intro(_delta: float) -> void:
-	if not airborne and state_time >= state_length:
-		start_idle()
+	if not entrance_aimed:
+		aim_entrance()  # there was no player yet when it spawned
+	if state_time >= state_length:
+		leap_from = global_position
+		set_state("leap_air", entrance_leap_time)
+		airborne = true
+		Audio.play("boss_charge")
 
 
 # ---------------------------------------------------------------------------
@@ -792,11 +810,17 @@ func update_leap(delta: float) -> void:
 			if k >= 1.0:
 				airborne = false
 				slam(leap_radius, leap_damage)
-				set_state("slam", 0.8)
+				set_state("slam", 1.2 if entering else 0.8)
 				play("slam")
+				if entering:
+					Audio.play("boss_roar")
 		"slam":
 			if state_time >= state_length:
-				finish_attack()
+				if entering:
+					entering = false
+					start_idle()  # a breather after the entrance, no combo
+				else:
+					finish_attack()
 
 
 ## Lands hard: hurts around, shockwaves both ways, the camera shakes.
@@ -1265,11 +1289,14 @@ func draw_fx() -> void:
 		"dash_windup":
 			var k := state_time / state_length
 			floor_line(dash_from, dash_to, RED, 3.0 + k * 9.0, 0.35 + k * 0.5)
-		"leap_windup", "leap_air":
-			var k := minf(state_time / leap_windup, 1.0) if state == "leap_windup" else 1.0
-			fx.draw_arc(leap_to + Vector2(0, -6), leap_radius, PI, TAU, 32, with_alpha(RED, 0.8), 4.0, true)
-			fx.draw_arc(leap_to + Vector2(0, -6), leap_radius * k, PI, TAU, 32, with_alpha(RED, 0.35), 10.0, true)
-			fx.draw_line(leap_to + Vector2(-leap_radius, -4), leap_to + Vector2(leap_radius, -4), with_alpha(RED, 0.9), 5.0, true)
+		"intro", "leap_windup", "leap_air":
+			if state != "intro" or entrance_aimed:  # the entrance is aimed once there is a player
+				var k := 1.0
+				if state != "leap_air":
+					k = minf(state_time / state_length, 1.0)
+				fx.draw_arc(leap_to + Vector2(0, -6), leap_radius, PI, TAU, 32, with_alpha(RED, 0.8), 4.0, true)
+				fx.draw_arc(leap_to + Vector2(0, -6), leap_radius * k, PI, TAU, 32, with_alpha(RED, 0.35), 10.0, true)
+				fx.draw_line(leap_to + Vector2(-leap_radius, -4), leap_to + Vector2(leap_radius, -4), with_alpha(RED, 0.9), 5.0, true)
 		"snipe_aim", "snipe_lock":
 			var points := beam_points(get_muzzle(), (aim_point - get_muzzle()).normalized())
 			var locked := state == "snipe_lock"

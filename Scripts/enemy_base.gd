@@ -53,6 +53,9 @@ const TILE_SIZE_PX := 64.0
 @export var personal_space: float = 56.0
 ## Max speed (pixels/second) of that push.
 @export var push_speed: float = 90.0
+## Longest wait (seconds) behind an ally of the same type before walking
+## past him (enemies don't collide with each other).
+@export var max_wait_in_line: float = 1.0
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hp_bar: ProgressBar = $HPBar
@@ -82,6 +85,11 @@ var flinch_count: int = 0       # hits in a row that made him flinch
 var flinch_reset_left: float = 0.0
 var last_swing_seen: int = 0    # player's attack_count he already reacted to
 
+# Crowd
+var walk_dir: int = 0           # direction he chose to walk (see get_walk_dir)
+var walk_frame: int = -10       # physics frame of that choice
+var blocked_time: float = 0.0   # how long he has been waiting in line
+
 
 func _ready() -> void:
 	add_to_group("enemies")  # so enemies can keep their distance from each other
@@ -101,6 +109,8 @@ func reset_enemy() -> void:
 	cooldown_left = 0.0
 	flinch_count = 0
 	flinch_reset_left = 0.0
+	walk_dir = 0
+	blocked_time = 0.0
 	velocity = Vector2.ZERO
 	collision_layer = body_layer
 	sprite.modulate = Color.WHITE
@@ -129,8 +139,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		steer_in_air()
 
-	# Slide away from enemies overlapping him (also while attacking)
-	if is_on_floor() and not is_dead and get_attack_velocity_x() == 0.0:
+	# Slide away from enemies overlapping him (also while attacking), but
+	# not while he walks somewhere on purpose: the push would move him off
+	# his path (or his jump's takeoff) and he would keep walking back
+	if is_on_floor() and not is_dead and get_attack_velocity_x() == 0.0 and get_walk_dir() == 0:
 		velocity.x += get_crowd_push() * push_speed
 
 	move_and_slide()
@@ -196,8 +208,13 @@ func move_towards_player() -> void:
 	var my_cell := coliseum.get_standing_cell(global_position)
 	var next := coliseum.get_next_move(my_cell, player_cell)
 	if next.x == -1:
-		# Same cell as the player, or no path: just get closer
-		walk_towards(player.global_position.x)
+		# Same cell as the player, or no path: just get closer. Close enough
+		# is half his personal space, or right behind an ally already
+		# waiting there, so a crowd under the player settles side by side
+		# instead of shuffling against the crowd push
+		var dx := player.global_position.x - global_position.x
+		if absf(dx) > personal_space * 0.5 and not is_crowd_ahead(1 if dx > 0 else -1):
+			walk_towards(player.global_position.x)
 		return
 	follow_move(my_cell, next)
 
@@ -286,8 +303,24 @@ func find_dodge_landing(my_cell: Vector2i) -> Vector2i:
 func walk(dir: int) -> void:
 	set_facing(dir)
 	if is_blocked_by_ally(dir):
-		return  # wait in line behind him
+		blocked_time += get_physics_process_delta_time()
+		if blocked_time < max_wait_in_line:
+			return  # wait in line behind him
+		# Waited long enough (he may be standing on the spot this one needs):
+		# walk past him
+	else:
+		# Counts down slowly, so a block that flickers on and off still
+		# reaches max_wait_in_line
+		blocked_time = maxf(blocked_time - get_physics_process_delta_time() * 0.5, 0.0)
+	walk_dir = dir
+	walk_frame = Engine.get_physics_frames()
 	velocity.x = dir * speed
+
+
+## The direction he walked this physics frame or the last one (0: he
+## didn't walk). Unlike velocity, the crowd push doesn't change it.
+func get_walk_dir() -> int:
+	return walk_dir if Engine.get_physics_frames() - walk_frame <= 1 else 0
 
 
 # ---------------------------------------------------------------------------
@@ -309,7 +342,10 @@ func is_on_my_level(other: Enemy) -> bool:
 ## True if an enemy of the SAME type is right in front of him, standing still
 ## or walking the same way. Then he waits behind instead of walking into him,
 ## so melee enemies form a line instead of a pile. An ally walking towards
-## him never blocks (otherwise two of them could block each other forever).
+## him never blocks (otherwise two of them could block each other forever);
+## "walking" is the direction the ally chose (get_walk_dir), not his
+## velocity, which the crowd push can turn around. He never waits longer
+## than max_wait_in_line (see walk).
 ## Different enemy types don't block each other (an Adrian can walk past a Luis).
 func is_blocked_by_ally(dir: int) -> bool:
 	for other in get_tree().get_nodes_in_group("enemies"):
@@ -317,8 +353,22 @@ func is_blocked_by_ally(dir: int) -> bool:
 			continue
 		var ally: Enemy = other
 		var ahead := (ally.global_position.x - global_position.x) * dir
-		var ally_coming_towards_me := ally.velocity.x * dir < 0
+		var ally_coming_towards_me := ally.get_walk_dir() * dir < 0
 		if is_on_my_level(ally) and ahead > 0 and ahead < personal_space * 1.5 and not ally_coming_towards_me:
+			return true
+	return false
+
+
+## True if an ally of any type stands (not walking) right in front of him on
+## his level. A little beyond personal_space, so once he stops there the
+## crowd push (which ends at personal_space) doesn't move him again.
+func is_crowd_ahead(dir: int) -> bool:
+	for other in get_tree().get_nodes_in_group("enemies"):
+		if not is_active_ally(other):
+			continue
+		var ally: Enemy = other
+		var ahead := (ally.global_position.x - global_position.x) * dir
+		if is_on_my_level(ally) and ahead >= 0 and ahead < personal_space * 1.1 and ally.get_walk_dir() == 0:
 			return true
 	return false
 
