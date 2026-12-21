@@ -213,6 +213,7 @@ func _ready() -> void:
 	prepare_aura_colors()
 	sprite.self_modulate = tint
 	create_labels()
+	max_hp = maxi(1, roundi(max_hp * Players.player_scale()))  # 75% in co-op
 	hp = max_hp
 	update_hp_bar()
 
@@ -465,9 +466,10 @@ func damage_dashed_enemies() -> void:
 			continue
 		Players.last_hitter = player_id
 		Players.last_hit_melee = true
-		body.call("take_damage", dash_damage)
-		blood_hunt_lifesteal(dash_damage)  # the Melee dash is melee damage too
-		explosive_hit(body, dash_damage)
+		var damage := scaled_damage(dash_damage)
+		body.call("take_damage", damage)
+		blood_hunt_lifesteal(damage)  # the Melee dash is melee damage too
+		explosive_hit(body, damage)
 		spawn_hit_flash(body.global_position + Vector2(0, -40), dash_damage_color)
 
 
@@ -537,7 +539,7 @@ func shoot_bolt() -> void:
 		(bolt as Area2D).set_collision_mask_value(2, true)
 		(bolt.get("hit_targets") as Array).append(self)
 		bolt.add_to_group("player_shots")
-	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, ranged_damage)
+	bolt.call("launch", Vector2(facing, 0), ranged_projectile_speed, scaled_damage(ranged_damage))
 	Audio.play("bolt_shoot")
 	if piercing_time_left > 0:
 		bolt.set("max_hits", 999)  # Piercing shots: goes through every enemy
@@ -615,9 +617,10 @@ func hit_enemies() -> void:
 				and Coliseum.reaches(self, global_position, body):
 			Players.last_hitter = player_id
 			Players.last_hit_melee = true
-			body.call("take_damage", attack_damage)
-			blood_hunt_lifesteal(attack_damage)
-			explosive_hit(body, attack_damage)
+			var damage := scaled_damage(attack_damage)
+			body.call("take_damage", damage)
+			blood_hunt_lifesteal(damage)
+			explosive_hit(body, damage)
 			Audio.play("sword_hit")  # limited in Audio, so many hits = one clang
 	parry_shots()
 
@@ -1005,6 +1008,12 @@ func block_with_shield() -> void:
 	create_tween().tween_property(shield_bubble, "scale", Vector2(1.15, 1.25), 0.2)
 
 
+## Damage he actually deals: the base value x Players.player_scale() (75% in
+## co-op). The exported values stay the base ones, which BossHP reads.
+func scaled_damage(base: int) -> int:
+	return maxi(1, roundi(base * Players.player_scale()))
+
+
 ## Blood hunt: heals part of the melee damage he just did.
 func blood_hunt_lifesteal(damage_done: int) -> void:
 	if blood_hunt_time_left > 0:
@@ -1102,7 +1111,7 @@ func rewind_explosion(centre: Vector2) -> void:
 		if centre.distance_to(body_position) <= rewind_radius and Coliseum.reaches(self, centre, enemy):
 			Players.last_hitter = player_id
 			Players.last_hit_melee = false
-			enemy.call("take_damage", rewind_damage)
+			enemy.call("take_damage", scaled_damage(rewind_damage))
 
 	if rewind_explosion_scene != null:
 		var explosion := rewind_explosion_scene.instantiate() as Node2D

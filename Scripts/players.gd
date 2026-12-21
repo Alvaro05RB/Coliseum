@@ -231,6 +231,20 @@ static func action_for(player_id: int, action: String) -> StringName:
 	return StringName("p2_" + action)
 
 
+## Co-op (two players, not 1 VS 1): each player has this part of his max HP
+## and deals this part of his damage, so a pair is not too strong.
+const COOP_PLAYER_SCALE := 0.75
+
+
+static func is_coop() -> bool:
+	return count >= 2 and not versus
+
+
+## Max HP and damage multiplier of each player (COOP_PLAYER_SCALE in co-op).
+static func player_scale() -> float:
+	return COOP_PLAYER_SCALE if is_coop() else 1.0
+
+
 static func hp_scale() -> float:
 	return 1.0 + 0.75 * float(count - 1)
 
