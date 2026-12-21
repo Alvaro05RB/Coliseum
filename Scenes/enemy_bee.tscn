@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Scripts/enemy_bee.gd" id="1_uxryd"]
-[ext_resource type="Texture2D" path="res://Sprites/Phase5_Enemy2.png" id="2_jx1w2"]
+[ext_resource type="Texture2D" path="res://Sprites/Phase5_Enemy2.webp" id="2_jx1w2"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_5i1lu"]
 atlas = ExtResource("2_jx1w2")

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cv4hgetfhxqbn"]
 
-[ext_resource type="Texture2D" uid="uid://31730le4q53b" path="res://Sprites/jack64.png" id="1_xjg32"]
+[ext_resource type="Texture2D" uid="uid://31730le4q53b" path="res://Sprites/jack64.webp" id="1_xjg32"]
 [ext_resource type="Script" uid="uid://cylr4guhxrrba" path="res://Scripts/enemy_luis.gd" id="2_luis"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_attack_0"]

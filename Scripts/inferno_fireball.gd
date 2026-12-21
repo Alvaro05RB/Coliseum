@@ -2,7 +2,7 @@ extends Area2D
 ## Inferno fireball: INFERNO RIDER's main shot (phase 2 boss).
 ##
 ## It flies slowly and GROWS while it flies (the 4 fireball frames of
-## Phase2_Boss_Fireball.png). Then it EXPLODES:
+## Phase2_Boss_Fireball.webp). Then it EXPLODES:
 ##   - when its fuse runs out ("fuse_time"), or
 ##   - when it touches a player or something solid.
 ## The blast is as big as the fireball got: from "min_blast_radius" (it
@@ -13,7 +13,7 @@ extends Area2D
 ##
 ## The RunManager may call explode() to clear it (no damage then).
 
-const SHEET := preload("res://Sprites/Phase2_Boss_Fireball.png")
+const SHEET := preload("res://Sprites/Phase2_Boss_Fireball.webp")
 const CELL := 128
 ## Where the flame's head is in each growth frame (pixels from the cell's left).
 const HEAD_X := [87.0, 98.0, 108.0, 118.0]

@@ -31,7 +31,7 @@ extends CharacterBody2D
 ## close, ranged hits from safety; the two stack in an opening).
 ## Touching it doesn't hurt: only its attacks do (melee is viable).
 ##
-## The art is Sprites/apex_sheet.png, baked from Tools/apex_rig.gd. The
+## The art is Sprites/apex_sheet.webp, baked from Tools/apex_rig.gd. The
 ## SpriteFrames are cut from it at runtime with the ANIMS table below (it
 ## must match the one in apex_rig.gd).
 ##
@@ -39,7 +39,7 @@ extends CharacterBody2D
 ## the RunManager, the HP panel comes from run.claim_boss_panel(), and its
 ## death calls "boss_defeated" on the "run" group.
 
-const SHEET := preload("res://Sprites/apex_sheet.png")
+const SHEET := preload("res://Sprites/apex_sheet.webp")
 const CELL := 336
 const COLUMNS := 12
 const FEET := Vector2(135, 326)  # where the feet are inside a cell

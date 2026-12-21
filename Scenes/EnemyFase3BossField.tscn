@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c166dv3gqfujr"]
 
-[ext_resource type="Texture2D" uid="uid://cqmwc1ap4dda8" path="res://Sprites/OmegaXField.png" id="1_m5bge"]
+[ext_resource type="Texture2D" uid="uid://cqmwc1ap4dda8" path="res://Sprites/OmegaXField.webp" id="1_m5bge"]
 [ext_resource type="Script" path="res://Scripts/omega_field.gd" id="2_field"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_dlu1q"]

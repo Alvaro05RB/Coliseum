@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c0thqkdcvhw76"]
 
-[ext_resource type="Texture2D" uid="uid://dbc6174deoc6d" path="res://Sprites/Blade01.png" id="2_wqyhw"]
+[ext_resource type="Texture2D" uid="uid://dbc6174deoc6d" path="res://Sprites/Blade01.webp" id="2_wqyhw"]
 [ext_resource type="Script" path="res://Scripts/enemy_fase3_melee.gd" id="3_melee"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_i6w1i"]

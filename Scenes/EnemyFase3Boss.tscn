@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b2jefjemmg8sw"]
 
-[ext_resource type="Texture2D" uid="uid://dmnebd6pfsc1i" path="res://Sprites/OmegaX.png" id="1_6wh7k"]
+[ext_resource type="Texture2D" uid="uid://dmnebd6pfsc1i" path="res://Sprites/OmegaX.webp" id="1_6wh7k"]
 [ext_resource type="Script" path="res://Scripts/boss_omega_x.gd" id="2_omega"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_bhjus"]

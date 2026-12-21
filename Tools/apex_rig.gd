@@ -8,7 +8,7 @@ extends Node2D
 ## moment t (0 to 1) of the animation.
 ##
 ## bake_apex_sheet.gd draws every frame of every animation (ANIMS) and saves
-## them to Sprites/apex_sheet.png. Change a pose here and bake again.
+## them to Sprites/apex_sheet.webp. Change a pose here and bake again.
 ##
 ## Rig space: origin = between the feet, on the ground. Facing RIGHT (+x).
 ## Angles of limbs are in degrees, measured from straight DOWN towards

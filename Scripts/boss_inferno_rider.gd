@@ -31,7 +31,7 @@ extends CharacterBody2D
 ##   Two fireballs at a time and less rest between attacks.
 ## Between phases it stops and roars (it can't be hurt during the roar).
 
-const SHEET := preload("res://Sprites/Phase2_Boss.png")
+const SHEET := preload("res://Sprites/Phase2_Boss.webp")
 const FIREBALL_SCRIPT := preload("res://Scripts/inferno_fireball.gd")
 const PORTAL_SCRIPT := preload("res://Scripts/fire_portal.gd")
 const TRAIL_SCRIPT := preload("res://Scripts/fire_trail.gd")

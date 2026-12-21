@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://Scripts/card_projectile.gd" id="1_script"]
-[ext_resource type="Texture2D" uid="uid://31730le4q53b" path="res://Sprites/jack64.png" id="2_sheet"]
+[ext_resource type="Texture2D" uid="uid://31730le4q53b" path="res://Sprites/jack64.webp" id="2_sheet"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_cards"]
 atlas = ExtResource("2_sheet")

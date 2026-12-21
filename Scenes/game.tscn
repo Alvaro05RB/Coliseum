@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cbc0pqihmroh7"]
 
-[ext_resource type="Texture2D" uid="uid://3o54njx61r7p" path="res://Sprites/Player.png" id="1_ebmjs"]
+[ext_resource type="Texture2D" uid="uid://3o54njx61r7p" path="res://Sprites/Player.webp" id="1_ebmjs"]
 [ext_resource type="PackedScene" path="res://Scenes/coliseum.tscn" id="2_coliseum"]
 [ext_resource type="Script" path="res://Scripts/player.gd" id="3_player"]
 [ext_resource type="PackedScene" path="res://Scenes/player_bolt.tscn" id="4_bolt"]

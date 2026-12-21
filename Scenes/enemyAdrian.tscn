@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dervlooxdrsox"]
 
-[ext_resource type="Texture2D" uid="uid://cglyc23yan327" path="res://Sprites/Gemini_Generated_Image_nqla5knql.png" id="1_x1075"]
+[ext_resource type="Texture2D" uid="uid://cglyc23yan327" path="res://Sprites/Gemini_Generated_Image_nqla5knql.webp" id="1_x1075"]
 [ext_resource type="Script" uid="uid://d3ohij7uj8dc6" path="res://Scripts/enemy_adrian.gd" id="2_x1075"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]

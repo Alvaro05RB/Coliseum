@@ -3,7 +3,7 @@ extends SceneTree
 ##
 ## Run it from the project folder (it needs a window, rendering is required):
 ##   Godot --path . -s res://Tools/bake_apex_sheet.gd
-## Output: Sprites/apex_sheet.png (cells of CELL x CELL, COLUMNS per row, the
+## Output: Sprites/apex_sheet.webp (cells of CELL x CELL, COLUMNS per row, the
 ## animations one after another in the order of ApexRig.ANIMS).
 ## boss_apex.gd cuts the sheet into SpriteFrames at runtime (same ANIMS table).
 
@@ -13,7 +13,7 @@ const RIG_SCALE := 0.75
 const COLUMNS := 12
 ## Where the rig's origin (between the feet) goes inside a cell.
 const FEET := Vector2(135, 326)
-const OUTPUT := "res://Sprites/apex_sheet.png"
+const OUTPUT := "res://Sprites/apex_sheet.webp"
 
 
 func _initialize() -> void:
@@ -56,6 +56,6 @@ func bake() -> void:
 			sheet.blit_rect(image, Rect2i(Vector2i.ZERO, Vector2i(CELL, CELL)), cell)
 			index += 1
 
-	var err := sheet.save_png(OUTPUT)
+	var err := sheet.save_webp(OUTPUT)  # lossless
 	print("Baked %d frames (%d x %d) -> %s: %s" % [index, sheet.get_width(), sheet.get_height(), OUTPUT, error_string(err)])
 	quit()

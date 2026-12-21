@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://b84qjp2hi84xx"]
 
-[ext_resource type="Texture2D" uid="uid://x13uiiaxw8d2" path="res://Sprites/Arrow02.png" id="2_r18wm"]
+[ext_resource type="Texture2D" uid="uid://x13uiiaxw8d2" path="res://Sprites/Arrow02.webp" id="2_r18wm"]
 [ext_resource type="Script" path="res://Scripts/enemy_fase3_ranged.gd" id="3_ranged"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_7wftc"]
